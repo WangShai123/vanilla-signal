@@ -41,3 +41,9 @@
 - fix: `unwrap/snapshot` 仅解包 plain object/array，支持 enumerable symbol key，保留 Date/Map/Set/class instance 边界。
 - docs: 明确 Store 代理边界、raw mutation 不触发更新、readonly 运行时行为和快照边界。
 - test: 补充 strict readonly、raw/store helper、symbol snapshot 和非 plain object 边界测试。
+
+## 1.1.9
+
+- fix: 开发环境下 `onCleanup` / `onMount` 无 active owner 时输出可读 warning，并保持生产行为不变。
+- docs: 新增 Solid-like but not Solid 语义边界文档，明确 effect、computed、root、cleanup、mount、error boundary、transition 与 Solid 的差异。
+- test: 补充 cleanup LIFO、effect 重跑清理、嵌套 owner dispose、onMount dispose 跳过、无 owner warning、error boundary、transition 边界测试。

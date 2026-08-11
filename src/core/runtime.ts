@@ -67,6 +67,23 @@ const TRANSITION_QUEUE = new Set<ComputationNode>();
 // 一个已解析的 Promise 实例，用于在不支持 queueMicrotask 的环境中模拟微任务调度
 const resolvedPromise = Promise.resolve();
 
+function isDevelopmentRuntime(): boolean {
+  const globalProcess = (
+    globalThis as {
+      process?: { env?: Record<string, string | undefined> };
+    }
+  ).process;
+  return globalProcess?.env?.NODE_ENV === 'development';
+}
+
+function warnMissingOwner(api: 'onCleanup' | 'onMount'): void {
+  if (!isDevelopmentRuntime()) return;
+
+  const message = `[signal] ${api}() was called without an active owner. The callback is not lifecycle-bound; call it inside createRoot(), createScope(), createEffect(), or render().`;
+  emit('lifecycle:missing-owner', { api, message });
+  console.warn(message);
+}
+
 /**
  * 将任务添加到微任务队列中执行，以确保在当前同步代码执行完毕后尽快异步执行。
  * 优先使用原生的 queueMicrotask API，若不可用则回退到已解析的 Promise 的 then 方法。
@@ -1083,7 +1100,10 @@ export function startTransition<T = any>(fn: () => T): T {
  * ====================== */
 
 export function onCleanup<T extends () => void>(fn: T): T {
-  if (!Owner) return fn;
+  if (!Owner) {
+    warnMissingOwner('onCleanup');
+    return fn;
+  }
   Owner.cleanups.push(fn);
   return fn;
 }
@@ -1110,6 +1130,7 @@ export function onDispose<T extends () => void>(fn: T): T {
  */
 export function onMount(fn: () => void): void {
   const owner = Owner;
+  if (!owner) warnMissingOwner('onMount');
   queueTask(() => {
     if (!owner || !owner.disposed) runWithOwner(owner, fn);
   });

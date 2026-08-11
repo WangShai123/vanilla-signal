@@ -37,6 +37,18 @@ Core 是响应式运行时基础层，负责依赖收集、计算调度、owner 
 - `createErrorBoundary(fn, fallback?)`：创建错误边界作用域。
 - `catchError(fn, fallback)`：捕获同步错误并返回 fallback。
 
+## Solid-like 语义边界
+
+`vanilla-signal` 提供 Solid-like 响应式原语，但不是 Solid 组件运行时。生命周期与调度的完整对照见 [Solid-like but not Solid](./solid-like.md)。
+
+关键边界：
+
+- `createEffect` 默认立即执行一次；`createComputed` 是 `createEffect` 的语义别名。
+- `onCleanup` 绑定当前 owner；无 owner 时不会自动清理，开发环境会 warning。
+- `onMount` 是微任务调度，不是真正 DOM 挂载完成钩子。
+- `createErrorBoundary` 不自动渲染 fallback。
+- `startTransition` 只是低优先级 effect 队列，不是完整并发模型。
+
 ## 示例
 
 ```js
