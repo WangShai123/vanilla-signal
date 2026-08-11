@@ -69,3 +69,9 @@
 - feat: `package.json` 增加 `sideEffects: false`、条件化 `exports`，并提供 `./jsx-runtime` / `./jsx-dev-runtime` 子路径。
 - docs: 修复 README CDN 包名，明确 ESM 继续使用 `dist/index.js`，评估后不额外输出 `.mjs`、sourcemap 或 dev build。
 - test: 补充 package exports / CDN 路径 / tree-shaking 配置验证。
+
+## 1.1.13
+
+- feat: 新增 `npm run verify`，统一执行 check、build、test，供本地与 CI 复用。
+- docs: 新增测试矩阵文档，明确 core/store/async/dom/jsx/devtools/types/packaging/docs 覆盖范围。
+- test: 新增 README/docs 示例 smoke test，覆盖 signal、store、resource、DOM、JSX、SVG、HTML helper 代表性用法。

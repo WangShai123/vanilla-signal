@@ -9,6 +9,7 @@
 - [快速开始](./getting-started.md)
 - [源码结构](./architecture.md)
 - [API 速查](./api-reference.md)
+- [测试与验证](./testing.md)
 - [Solid-like 语义边界](./core/solid-like.md)
 
 ## 按模块阅读
