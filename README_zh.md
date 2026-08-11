@@ -22,16 +22,18 @@ script:
 
 ```html
 <!-- umd 全局变量 vanillaSignal -->
-<script src="https://unpkg.com/vanillaSignal/dist/index.umd.js"></script>
+<script src="https://unpkg.com/vanilla-signal/dist/index.umd.js"></script>
 <script>
   const { createSignal } = vanillaSignal;
 </script>
 
 <!-- esm 模块导入 -->
 <script type="module">
-  import { createSignal } from 'https://unpkg.com/vanillaSignal/dist/index.js';
+  import { createSignal } from 'https://unpkg.com/vanilla-signal/dist/index.js';
 </script>
 ```
+
+`vanilla-signal` 是 npm/CDN 包名；`vanillaSignal` 只是在 UMD 产物中暴露的浏览器全局变量。
 
 ## 使用文档
 

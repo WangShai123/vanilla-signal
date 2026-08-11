@@ -63,3 +63,9 @@
 - feat: 扩充常见 SVG 标签 namespace 覆盖。
 - docs: 明确函数 prop 默认动态 accessor、HTML/template 安全边界、事件 cleanup 与 owner 的关系。
 - test: 补充 style/classList diff、Fragment falsy children、SVG namespace 和事件 cleanup 回归测试。
+
+## 1.1.12
+
+- feat: `package.json` 增加 `sideEffects: false`、条件化 `exports`，并提供 `./jsx-runtime` / `./jsx-dev-runtime` 子路径。
+- docs: 修复 README CDN 包名，明确 ESM 继续使用 `dist/index.js`，评估后不额外输出 `.mjs`、sourcemap 或 dev build。
+- test: 补充 package exports / CDN 路径 / tree-shaking 配置验证。

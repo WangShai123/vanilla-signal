@@ -69,3 +69,9 @@ tests/
 - `dist/index.js`
 - `dist/index.umd.js`
 - `dist/index.d.ts`
+
+`dist/index.js` 是 ESM 产物。由于 `package.json` 已声明 `"type": "module"`，当前版本继续保留 `index.js` 命名，不额外输出 `.mjs`，避免 CDN 和 npm 用户出现双 ESM 路径。
+
+`dist/index.umd.js` 是浏览器 UMD 产物，全局变量为 `vanillaSignal`。`package.json` 的 `exports` 为包入口、`./jsx-runtime`、`./jsx-dev-runtime` 提供条件化导出；`sideEffects: false` 标记用于帮助 bundler tree-shaking。
+
+当前只提供生产 minified 产物，不提供 sourcemap 或额外 dev build。主要使用场景是线上项目通过 npm bundler 或 script CDN 直接引用 `dist/`，因此发布包保持轻量；调试优先使用 `src/` 源码和 devtools snapshot。

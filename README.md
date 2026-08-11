@@ -22,16 +22,18 @@ script:
 
 ```html
 <!-- umd GlobalName: vanillaSignal -->
-<script src="https://unpkg.com/vanillaSignal/dist/index.umd.js"></script>
+<script src="https://unpkg.com/vanilla-signal/dist/index.umd.js"></script>
 <script>
   const { createSignal } = vanillaSignal;
 </script>
 
 <!-- es module -->
 <script type="module">
-  import { createSignal } from 'https://unpkg.com/vanillaSignal/dist/index.js';
+  import { createSignal } from 'https://unpkg.com/vanilla-signal/dist/index.js';
 </script>
 ```
+
+`vanilla-signal` is the npm/CDN package name. `vanillaSignal` is only the global variable exposed by the UMD bundle.
 
 ## Documentation
 

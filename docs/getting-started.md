@@ -23,6 +23,16 @@ UMD：
 </script>
 ```
 
+`vanilla-signal` 是 CDN 包名，`vanillaSignal` 是 UMD 产物暴露的浏览器全局变量。
+
+CDN ESM：
+
+```html
+<script type="module">
+  import { createSignal } from 'https://unpkg.com/vanilla-signal/dist/index.js';
+</script>
+```
+
 ## 最小示例
 
 ```html
