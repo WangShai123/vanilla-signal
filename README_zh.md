@@ -35,7 +35,7 @@ script:
 
 ## 使用文档
 
-- [文档](./docs/signal_zh.md)
+- [文档](./docs/README.md)
 
 ## 基本概念
 

@@ -35,7 +35,7 @@ script:
 
 ## Documentation
 
-- [Documentation](./docs/signal.md)
+- [Documentation](./docs/README.md)
 
 ## Basic Concepts
 

@@ -1,6 +1,6 @@
 {
   "name": "vanilla-signal",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "private": false,
   "description": "Signal runtime: A simple and efficient vanilla javascript library.",
   "keywords": [
@@ -42,6 +42,7 @@
   },
   "scripts": {
     "build": "vp pack",
+    "pack": "vp check --fix && vp pack",
     "dev": "vp pack --watch",
     "test": "vp test",
     "check": "vp check",

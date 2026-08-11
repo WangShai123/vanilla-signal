@@ -94,10 +94,7 @@ interface ElementProps<T extends Element = Element> {
   [name: string]: unknown;
 }
 //#endregion
-//#region src/index.d.ts
-interface DevtoolsHook {
-  emit?: (type: string, payload: any) => void;
-}
+//#region src/types/internal.d.ts
 interface OwnerNode {
   type: string;
   parent?: OwnerNode | null;
@@ -108,11 +105,8 @@ interface OwnerNode {
   errorHandler: ((error: any) => void) | null;
   [key: string]: any;
 }
-declare global {
-  interface Window {
-    __SIGNAL_DEVTOOLS__?: DevtoolsHook;
-  }
-}
+//#endregion
+//#region src/core/runtime.d.ts
 /**
  * 访问给定值，如果该值是访问器函数则执行它，否则直接返回原值。
  *
@@ -279,6 +273,8 @@ declare function createErrorBoundary(fn: () => void, fallback?: any): {
  * @returns {*} fn 的结果或 fallback 结果。
  */
 declare function catchError<T = any>(fn: () => T, fallback: T | ((error: any) => T)): T;
+//#endregion
+//#region src/store/proxy.d.ts
 /**
  * 深度解包 store proxy，生成普通对象或数组快照。
  *
@@ -333,8 +329,12 @@ declare function createReadonly<T extends object = Record<string, any>>(target?:
  * @returns {*} 原 store。
  */
 declare function produce<T>(store: T, recipe: (store: T) => void): T;
+//#endregion
+//#region src/async/resource.d.ts
 declare function createResource<T, E = Error>(fetcher: ResourceFetcher<T, undefined>, options?: ResourceOptions<T, undefined, E>): [ResourceAccessor<T, E>, ResourceControls<T, undefined, E>];
 declare function createResource<T, S, E = Error>(source: MaybeAccessor<S>, fetcher: ResourceFetcher<T, S>, options?: ResourceOptions<T, S, E>): [ResourceAccessor<T, E>, ResourceControls<T, S, E>];
+//#endregion
+//#region src/async/suspense.d.ts
 /**
  * 创建简单的 suspense memo。
  *
@@ -345,6 +345,8 @@ declare function createResource<T, S, E = Error>(source: MaybeAccessor<S>, fetch
  * @returns {Function} memo 读取函数。
  */
 declare function createSuspense<T = any>(fn: () => T, fallback: MaybeAccessor<T>): Accessor<T>;
+//#endregion
+//#region src/dom/insert.d.ts
 /**
  * 将可渲染值插入到父节点中。
  *
@@ -366,6 +368,8 @@ declare function insert(parent: Node, value: any, marker?: Node | null): () => v
  * @returns {Function} root dispose 函数。
  */
 declare function render(value: any, container: Element): any;
+//#endregion
+//#region src/dom/bindings.d.ts
 /**
  * 将文本节点内容绑定到 signal。
  *
@@ -427,6 +431,8 @@ declare function bindShow(el: HTMLElement | SVGElement, signal: MaybeAccessor<an
  * @returns {Function} 清理函数。
  */
 declare function bindIf(anchor: Node, condition: MaybeAccessor<any>, factory: () => any): () => void;
+//#endregion
+//#region src/dom/list.d.ts
 /**
  * 将数组列表绑定到 DOM。
  *
@@ -455,6 +461,28 @@ declare function createListKey(property: string): (item: any) => any;
  * @returns {Function} key 提取函数。
  */
 declare function createCompositeKey(...properties: string[]): (item: any) => string;
+//#endregion
+//#region src/dom/control-flow.d.ts
+/**
+ * 条件渲染组件。
+ *
+ * 返回一个访问器，由 insert 或 JSX runtime 在后续渲染中消费。
+ *
+ * @param {Object} props - Show 参数。
+ * @returns {Function} 可渲染访问器。
+ */
+declare function Show<T = any>(props: ShowProps<T>): Accessor<Renderable>;
+/**
+ * 列表渲染组件。
+ *
+ * 内部通过 bindList 维护 keyed DOM 记录。
+ *
+ * @param {Object} props - For 参数。
+ * @returns {DocumentFragment} 包含列表锚点的片段。
+ */
+declare function For<T = any, K = any>(props: ForProps<T, K>): DocumentFragment;
+//#endregion
+//#region src/jsx/runtime.d.ts
 /**
  * JSX/ hyperscript 工厂函数。
  *
@@ -482,13 +510,6 @@ declare function Fragment(props?: {
   children?: any;
 }): any;
 /**
- * 将 HTML 字符串解析为 DOM 节点。
- *
- * @param {string} markup - HTML 字符串。
- * @returns {Node|Node[]} 单个节点或节点数组。
- */
-declare function html(markup: string): Node | Node[];
-/**
  * JSX automatic runtime 入口。
  *
  * 同时支持被作为 tagged template 使用。
@@ -510,23 +531,14 @@ declare const jsxs: typeof jsx;
  * JSX development runtime 入口。
  */
 declare const jsxDEV: typeof jsx;
+//#endregion
+//#region src/jsx/template.d.ts
 /**
- * 条件渲染组件。
+ * 将 HTML 字符串解析为 DOM 节点。
  *
- * 返回一个访问器，由 insert 或 JSX runtime 在后续渲染中消费。
- *
- * @param {Object} props - Show 参数。
- * @returns {Function} 可渲染访问器。
+ * @param {string} markup - HTML 字符串。
+ * @returns {Node|Node[]} 单个节点或节点数组。
  */
-declare function Show<T = any>(props: ShowProps<T>): Accessor<Renderable>;
-/**
- * 列表渲染组件。
- *
- * 内部通过 bindList 维护 keyed DOM 记录。
- *
- * @param {Object} props - For 参数。
- * @returns {DocumentFragment} 包含列表锚点的片段。
- */
-declare function For<T = any, K = any>(props: ForProps<T, K>): DocumentFragment;
+declare function html(markup: string): Node | Node[];
 //#endregion
 export { type Accessor, type Component, type Computation, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, For, type ForProps, Fragment, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, Show, type ShowProps, type SignalOptions, type SignalTuple, type UnwrapStore, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createWatch, flushSync, getOwner, h, html, insert, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, render, snapshot, startTransition, untrack, unwrap };
