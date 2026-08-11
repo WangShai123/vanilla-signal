@@ -2,6 +2,8 @@
 
 `Signal` 是细粒度响应式运行时，设计目标是接近 SolidJS 的心智模型，同时保持“无依赖、无构建也能直接在浏览器中使用”。它适合用原生 JS 编写中小型 UI、表单、列表、库存表、弹窗内容、异步数据区块等交互。
 
+- [English](./README.md)
+
 ## 设计目标
 
 - 细粒度更新：读了哪个 signal/store 字段，就只在该字段变化时更新对应 effect 或 DOM。
@@ -99,18 +101,16 @@ render(
 
 ## API 总览
 
-| 分类        | API                                                                                                       |
-| ----------- | --------------------------------------------------------------------------------------------------------- |
-| 核心响应式  | `createSignal`, `createEffect`, `createComputed`, `createMemo`, `createWatch`, `createSelector`, `access` |
-| 调度        | `batch`, `untrack`, `flushSync`, `startTransition`                                                        |
-| 生命周期    | `createRoot`, `createScope`, `onCleanup`, `onDispose`, `onMount`, `getOwner`                              |
-| 错误处理    | `createErrorBoundary`, `catchError`                                                                       |
-| Store       | `createStore`, `createDeepStore`, `createReadonly`, `produce`, `unwrap`, `snapshot`                       |
-| 异步        | `createResource`, `createSuspense`                                                                        |
-| DOM         | `insert`, `render`, `bindText`, `bindAttr`, `bindStyle`, `bindClass`, `bindShow`, `bindIf`, `bindList`    |
-| 列表辅助    | `createListKey`, `createCompositeKey`, `For`, `Show`                                                      |
-| JSX Runtime | `jsx`, `jsxs`, `jsxDEV`, `h`, `createElement`, `Fragment`                                                 |
-
-## 翻译
-
-- [English](./README.md)
+| 分类        | API                                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 核心响应式  | `createSignal`, `createEffect`, `createComputed`, `createMemo`, `createWatch`, `createSelector`, `access`                                |
+| 调度        | `batch`, `untrack`, `flushSync`, `startTransition`                                                                                       |
+| 生命周期    | `createRoot`, `createScope`, `onCleanup`, `onDispose`, `onMount`, `getOwner`                                                             |
+| 错误处理    | `createErrorBoundary`, `catchError`                                                                                                      |
+| Store       | `createStore`, `createDeepStore`, `createReadonly`, `isStore`, `isReadonlyStore`, `raw`, `storeVersion`, `produce`, `unwrap`, `snapshot` |
+| 异步        | `createResource`, `createSuspense`                                                                                                       |
+| DOM         | `insert`, `render`, `bindText`, `bindAttr`, `bindStyle`, `bindClass`, `bindShow`, `bindIf`, `bindList`                                   |
+| 列表辅助    | `createListKey`, `createCompositeKey`, `For`, `Show`                                                                                     |
+| JSX Runtime | `jsx`, `jsxs`, `jsxDEV`, `h`, `createElement`, `Fragment`, `html`                                                                        |
+| 工具        | `createDebounced`, `createThrottled`                                                                                                     |
+| Devtools    | `emit`, `getDevtoolsSnapshot`, `devtoolsSnapshot`                                                                                        |

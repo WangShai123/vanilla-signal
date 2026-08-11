@@ -75,3 +75,9 @@
 - feat: 新增 `npm run verify`，统一执行 check、build、test，供本地与 CI 复用。
 - docs: 新增测试矩阵文档，明确 core/store/async/dom/jsx/devtools/types/packaging/docs 覆盖范围。
 - test: 新增 README/docs 示例 smoke test，覆盖 signal、store、resource、DOM、JSX、SVG、HTML helper 代表性用法。
+
+## 1.1.14
+
+- feat: 新增 `createDebounced`、`createThrottled` 轻量调度工具。
+- docs: 新增 Utils 文档，补充 API 速查、架构和测试矩阵说明。
+- test: 补充 debounce/throttle 运行时、类型契约和 package 主入口导出测试。

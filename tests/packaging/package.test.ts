@@ -29,6 +29,7 @@ describe('package publishing metadata', () => {
     });
     expect(pkg.exports?.['./jsx-runtime']).toEqual(pkg.exports?.['.']);
     expect(pkg.exports?.['./jsx-dev-runtime']).toEqual(pkg.exports?.['.']);
+    expect(pkg.exports?.['./utils']).toBeUndefined();
   });
 
   it('keeps README CDN URLs on the real package name', async () => {
@@ -42,10 +43,14 @@ describe('package publishing metadata', () => {
   });
 
   it('resolves package entry and JSX runtime subpath', async () => {
-    const entry = await import('vanilla-signal');
-    const jsxRuntime = await import('vanilla-signal/jsx-runtime');
+    const entrySubpath = 'vanilla-signal';
+    const jsxRuntimeSubpath = 'vanilla-signal/jsx-runtime';
+    const entry = await import(entrySubpath);
+    const jsxRuntime = await import(jsxRuntimeSubpath);
 
     expect(typeof entry.createSignal).toBe('function');
+    expect(typeof entry.createDebounced).toBe('function');
+    expect(typeof entry.createThrottled).toBe('function');
     expect(typeof jsxRuntime.jsx).toBe('function');
     expect(typeof jsxRuntime.jsxs).toBe('function');
     expect(typeof jsxRuntime.Fragment).toBe('function');

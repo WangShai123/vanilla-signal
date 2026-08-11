@@ -86,6 +86,13 @@ import { createSignal, createEffect } from 'vanilla-signal';
 | `getDevtoolsSnapshot` | 获取响应式图快照             |
 | `devtoolsSnapshot`    | `getDevtoolsSnapshot` 的别名 |
 
+## Utils
+
+| API               | 用途              |
+| ----------------- | ----------------- |
+| `createDebounced` | 创建防抖 accessor |
+| `createThrottled` | 创建节流 accessor |
+
 ## Types
 
 常用类型包括 `Accessor`、`Setter`、`SignalTuple`、`MemoAccessor`、`Renderable`、`Component`、`ResourceAccessor`、`ResourceControls`、`ForProps`、`ShowProps`、`DeepReadonly`、`UnwrapStore`、`StoreOptions`、`RawOptions`、`DebugOptions`、`SignalDevtoolsEvent`、`SignalGraphSnapshot`。

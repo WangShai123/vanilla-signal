@@ -1,6 +1,6 @@
-# 1.1.6 源码结构
+# 源码结构
 
-1.1.6 将原来的单文件实现拆分为按功能域维护的源码目录，同时保持 public API、打包入口和浏览器使用方式不变。
+源码按功能域维护，同时保持 core public API、主打包入口和浏览器使用方式稳定。
 
 ```text
 src/
@@ -21,6 +21,8 @@ src/
   jsx/
     runtime.ts
     template.ts
+  utils/
+    index.ts
   devtools/
     hook.ts
   types/
@@ -45,6 +47,7 @@ import { createSignal, createDeepStore, render, jsx } from 'vanilla-signal';
 - `async` 依赖 `core` 和 `store`。
 - `dom` 依赖 `core`。
 - `jsx` 依赖 `dom` 和 `core`。
+- `utils` 依赖 `core`，并由主入口 re-export。
 - `devtools` 和 `types` 是共享边界模块。
 
 ## 测试结构
@@ -58,6 +61,7 @@ tests/
   async/
   dom/
   jsx/
+  utils/
   devtools/
   types/
 ```

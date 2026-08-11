@@ -615,6 +615,18 @@ declare const jsxDEV: typeof jsx;
  */
 declare function html(markup: string): Node | Node[];
 //#endregion
+//#region src/utils/index.d.ts
+interface DebouncedOptions<T = unknown> extends SignalOptions<T> {
+  initialValue?: T;
+}
+interface ThrottledOptions<T = unknown> extends SignalOptions<T> {
+  initialValue?: T;
+  leading?: boolean;
+  trailing?: boolean;
+}
+declare function createDebounced<T>(source: MaybeAccessor<T>, delay?: number, options?: DebouncedOptions<T>): Accessor<T>;
+declare function createThrottled<T>(source: MaybeAccessor<T>, delay?: number, options?: ThrottledOptions<T>): Accessor<T>;
+//#endregion
 //#region src/devtools/hook.d.ts
 declare global {
   interface Window {
@@ -625,4 +637,4 @@ declare function emit(type: string | SignalDevtoolsEvent, payload?: Record<strin
 declare function getDevtoolsSnapshot(): SignalGraphSnapshot;
 declare const snapshot: typeof getDevtoolsSnapshot;
 //#endregion
-export { type Accessor, type Component, type Computation, type DebugOptions, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, For, type ForProps, Fragment, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type RawOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, Show, type ShowProps, type SignalDevtoolsEvent, type SignalDevtoolsHook, type SignalGraphComputationNode, type SignalGraphDependency, type SignalGraphOwnerNode, type SignalGraphSnapshot, type SignalGraphSourceNode, type SignalGraphTrigger, type SignalOptions, type SignalTuple, type StoreOptions, type UnwrapStore, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createWatch, snapshot as devtoolsSnapshot, emit, flushSync, getDevtoolsSnapshot, getOwner, h, html, insert, isReadonlyStore, isStore, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, raw, render, snapshot$1 as snapshot, startTransition, storeVersion, untrack, unwrap };
+export { type Accessor, type Component, type Computation, type DebouncedOptions, type DebugOptions, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, For, type ForProps, Fragment, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type RawOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, Show, type ShowProps, type SignalDevtoolsEvent, type SignalDevtoolsHook, type SignalGraphComputationNode, type SignalGraphDependency, type SignalGraphOwnerNode, type SignalGraphSnapshot, type SignalGraphSourceNode, type SignalGraphTrigger, type SignalOptions, type SignalTuple, type StoreOptions, type ThrottledOptions, type UnwrapStore, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDebounced, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createThrottled, createWatch, snapshot as devtoolsSnapshot, emit, flushSync, getDevtoolsSnapshot, getOwner, h, html, insert, isReadonlyStore, isStore, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, raw, render, snapshot$1 as snapshot, startTransition, storeVersion, untrack, unwrap };

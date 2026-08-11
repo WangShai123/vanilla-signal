@@ -4,12 +4,14 @@ import {
   For,
   Show,
   bindList,
+  createDebounced,
   createDeepStore,
   createMemo,
   createReadonly,
   createResource,
   createRoot,
   createSignal,
+  createThrottled,
   getDevtoolsSnapshot,
   isReadonlyStore,
   isStore,
@@ -21,6 +23,7 @@ import {
   snapshot,
   unwrap,
   type Accessor,
+  type DebouncedOptions,
   type DebugOptions,
   type ForProps,
   type MemoAccessor,
@@ -31,6 +34,7 @@ import {
   type SignalDevtoolsEvent,
   type SignalGraphSnapshot,
   type StoreOptions,
+  type ThrottledOptions,
   type UnwrapStore,
 } from '../../src/index';
 
@@ -248,5 +252,27 @@ describe('public TypeScript contract', () => {
 
     expectTypeOf(event.type).toEqualTypeOf<'source:update'>();
     expectTypeOf(getDevtoolsSnapshot()).toEqualTypeOf<SignalGraphSnapshot>();
+  });
+
+  it('types debounce and throttle utility contracts', () => {
+    if (skipRuntimeTypeAssertions()) return;
+
+    const [count] = createSignal(0);
+    const debouncedOptions: DebouncedOptions<number> = {
+      initialValue: 0,
+      equals: false,
+    };
+    const throttledOptions: ThrottledOptions<number> = {
+      initialValue: 0,
+      leading: true,
+      trailing: true,
+    };
+
+    expectTypeOf(createDebounced(count, 100, debouncedOptions)).toEqualTypeOf<
+      Accessor<number>
+    >();
+    expectTypeOf(createThrottled(count, 100, throttledOptions)).toEqualTypeOf<
+      Accessor<number>
+    >();
   });
 });

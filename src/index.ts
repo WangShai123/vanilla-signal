@@ -85,6 +85,8 @@ export { bindList, createCompositeKey, createListKey } from './dom/list';
 export { For, Show } from './dom/control-flow';
 export { createElement, Fragment, h, jsx, jsxDEV, jsxs } from './jsx/runtime';
 export { html } from './jsx/template';
+export { createDebounced, createThrottled } from './utils/index';
+export type { DebouncedOptions, ThrottledOptions } from './utils/index';
 export {
   emit,
   getDevtoolsSnapshot,

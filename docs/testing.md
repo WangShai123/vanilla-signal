@@ -13,6 +13,7 @@
 | `tests/types/`     | public TypeScript 类型契约               |
 | `tests/packaging/` | package exports、CDN 路径、tree-shaking  |
 | `tests/docs/`      | README/docs 示例 smoke test              |
+| `tests/utils/`     | 防抖、节流工具集                         |
 
 ## 本地与 CI
 

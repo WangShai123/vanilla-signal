@@ -2,6 +2,8 @@
 
 `Signal` is a fine-grained reactive runtime, designed to closely match the SolidJS mental model while maintaining "zero dependencies and no build step required for direct browser usage". It's suitable for building small to medium-sized UIs, forms, lists, inventory tables, modal content, async data sections, and other interactions using vanilla JavaScript.
 
+- [中文](./README_zh.md)
+
 ## Design Goals
 
 - Fine-grained updates: Only the effects or DOM elements that read a specific signal/store field will update when that field changes.
@@ -99,18 +101,16 @@ render(
 
 ## API Overview
 
-| Category       | API                                                                                                       |
-| -------------- | --------------------------------------------------------------------------------------------------------- |
-| Core Reactive  | `createSignal`, `createEffect`, `createComputed`, `createMemo`, `createWatch`, `createSelector`, `access` |
-| Scheduling     | `batch`, `untrack`, `flushSync`, `startTransition`                                                        |
-| Lifecycle      | `createRoot`, `createScope`, `onCleanup`, `onDispose`, `onMount`, `getOwner`                              |
-| Error Handling | `createErrorBoundary`, `catchError`                                                                       |
-| Store          | `createStore`, `createDeepStore`, `createReadonly`, `produce`, `unwrap`, `snapshot`                       |
-| Async          | `createResource`, `createSuspense`                                                                        |
-| DOM            | `insert`, `render`, `bindText`, `bindAttr`, `bindStyle`, `bindClass`, `bindShow`, `bindIf`, `bindList`    |
-| List Helpers   | `createListKey`, `createCompositeKey`, `For`, `Show`                                                      |
-| JSX Runtime    | `jsx`, `jsxs`, `jsxDEV`, `h`, `createElement`, `Fragment`                                                 |
-
-## Translations
-
-- [中文](./README_zh.md)
+| Category       | API                                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Core Reactive  | `createSignal`, `createEffect`, `createComputed`, `createMemo`, `createWatch`, `createSelector`, `access`                                |
+| Scheduling     | `batch`, `untrack`, `flushSync`, `startTransition`                                                                                       |
+| Lifecycle      | `createRoot`, `createScope`, `onCleanup`, `onDispose`, `onMount`, `getOwner`                                                             |
+| Error Handling | `createErrorBoundary`, `catchError`                                                                                                      |
+| Store          | `createStore`, `createDeepStore`, `createReadonly`, `isStore`, `isReadonlyStore`, `raw`, `storeVersion`, `produce`, `unwrap`, `snapshot` |
+| Async          | `createResource`, `createSuspense`                                                                                                       |
+| DOM            | `insert`, `render`, `bindText`, `bindAttr`, `bindStyle`, `bindClass`, `bindShow`, `bindIf`, `bindList`                                   |
+| List Helpers   | `createListKey`, `createCompositeKey`, `For`, `Show`                                                                                     |
+| JSX Runtime    | `jsx`, `jsxs`, `jsxDEV`, `h`, `createElement`, `Fragment`, `html`                                                                        |
+| Utils          | `createDebounced`, `createThrottled`                                                                                                     |
+| Devtools       | `emit`, `getDevtoolsSnapshot`, `devtoolsSnapshot`                                                                                        |
