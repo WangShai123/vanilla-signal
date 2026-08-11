@@ -210,6 +210,8 @@ describe('public TypeScript contract', () => {
     const button = h('button', {
       disabled: false,
       onClick: () => undefined,
+      classList: () => ({ active: true }),
+      style: () => ({ color: 'red' }),
     });
     expectTypeOf(button).toEqualTypeOf<HTMLButtonElement>();
 

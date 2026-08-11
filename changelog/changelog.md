@@ -55,3 +55,11 @@
 - fix: 忽略过时请求的非 abort 错误，owner dispose 时自动 abort 当前请求、清理 loading timer 和 stale 状态。
 - docs: 明确 `createSuspense` 是轻量 pending helper，不是框架级 Suspense boundary。
 - test: 补充 falsey source、自动加载错误、手动 reload reject、stale error、dispose abort 和 resource controls/state 类型测试。
+
+## 1.1.11
+
+- fix: style/classList 对象绑定增加 previous key diff，移除上次存在、本次缺失的样式和 class。
+- fix: `Fragment` 保留 `0`、空字符串等可渲染 falsy children。
+- feat: 扩充常见 SVG 标签 namespace 覆盖。
+- docs: 明确函数 prop 默认动态 accessor、HTML/template 安全边界、事件 cleanup 与 owner 的关系。
+- test: 补充 style/classList diff、Fragment falsy children、SVG namespace 和事件 cleanup 回归测试。

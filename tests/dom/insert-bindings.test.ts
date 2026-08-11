@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   bindClass,
+  bindStyle,
   bindText,
   createSignal,
   flushSync,
@@ -53,5 +54,23 @@ describe('dom insert and bindings modules', () => {
 
     expect(el.textContent).toBe('Saved');
     expect(el.classList.contains('is-active')).toBe(true);
+  });
+
+  it('diffs object style bindings and clears removed keys', () => {
+    const el = document.createElement('div');
+    const [styles, setStyles] = createSignal<Record<string, string>>({
+      color: 'red',
+      backgroundColor: 'blue',
+    });
+
+    bindStyle(el, styles);
+
+    expect(el.style.color).toBe('red');
+    expect(el.style.backgroundColor).toBe('blue');
+
+    flushSync(() => setStyles({ color: 'green' }));
+
+    expect(el.style.color).toBe('green');
+    expect(el.style.backgroundColor).toBe('');
   });
 });

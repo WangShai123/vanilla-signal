@@ -170,12 +170,13 @@ export interface ElementProps<T extends Element = Element> {
   children?: Renderable;
   class?: MaybeAccessor<string | null | undefined>;
   className?: MaybeAccessor<string | null | undefined>;
-  classList?: Record<string, MaybeAccessor<boolean>>;
+  classList?: MaybeAccessor<Record<string, MaybeAccessor<boolean>>>;
   ref?: ((element: T) => void) | { current?: T | null };
-  style?:
+  style?: MaybeAccessor<
     | string
     | Partial<CSSStyleDeclaration>
-    | Record<string, MaybeAccessor<unknown>>;
+    | Record<string, MaybeAccessor<unknown>>
+  >;
   [key: `on${string}`]: ((event: Event) => void) | undefined;
   [name: string]: unknown;
 }

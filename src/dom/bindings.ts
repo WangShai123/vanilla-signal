@@ -1,7 +1,7 @@
 import { access, createEffect, createRoot, onCleanup } from '../core/runtime';
 import type { Computation, MaybeAccessor } from '../types/public';
 import { insert } from './insert';
-import { setStyle } from './props';
+import { setStyle, setStyleProperty } from './props';
 
 /**
  * 将文本节点内容绑定到 signal。
@@ -56,16 +56,15 @@ export function bindAttr(
  */
 export function bindStyle(
   el: any,
-  name: string | Record<string, any>,
+  name: string | MaybeAccessor<Record<string, any>>,
   signal?: MaybeAccessor<any>
 ): Computation {
-  if (typeof name === 'object') {
+  if (typeof name !== 'string') {
     return createEffect(() => setStyle(el, access(name)));
   }
 
   return createEffect(() => {
-    const value = access(signal);
-    el.style[name] = value == null ? '' : String(value);
+    setStyleProperty(el, name, signal);
   });
 }
 

@@ -31,10 +31,12 @@ insert(parent, () => count());
 
 - `bindText(el, value)`：绑定 `textContent`。
 - `bindAttr(el, name, value)`：绑定 attribute。
-- `bindStyle(el, nameOrObject, value?)`：绑定 style。
+- `bindStyle(el, nameOrObject, value?)`：绑定 style；对象形式会清理上一次存在、本次移除的 key。
 - `bindClass(el, name, value)`：切换 class。
 - `bindShow(el, value, display?)`：切换 `display`。
 - `bindIf(anchor, condition, factory)`：按条件挂载块。
+
+事件监听、动态属性和条件块清理依赖 owner。需要自动释放事件和 effect 时，请在 `render()`、`createRoot()`、`createScope()` 或 `createEffect()` 内创建 DOM；直接在顶层调用 `h()` / `jsx()` 创建的事件监听器不会自动绑定生命周期。
 
 ## 列表
 

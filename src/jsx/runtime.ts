@@ -86,7 +86,7 @@ export const createElement = h;
  * @returns {*} children 或空数组。
  */
 export function Fragment(props: { children?: any } = {}): any {
-  return props.children || [];
+  return props.children ?? [];
 }
 
 /**

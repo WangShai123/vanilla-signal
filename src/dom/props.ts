@@ -3,6 +3,10 @@ import { access, createEffect, isAccessor, onCleanup } from '../core/runtime';
 // 需要使用 SVG 命名空间创建的标签集合。
 export const SVG_TAGS = new Set<string>([
   'svg',
+  'animate',
+  'animateMotion',
+  'animateTransform',
+  'desc',
   'g',
   'path',
   'circle',
@@ -13,15 +17,48 @@ export const SVG_TAGS = new Set<string>([
   'rect',
   'defs',
   'clipPath',
+  'filter',
+  'feBlend',
+  'feColorMatrix',
+  'feComponentTransfer',
+  'feComposite',
+  'feConvolveMatrix',
+  'feDiffuseLighting',
+  'feDisplacementMap',
+  'feDropShadow',
+  'feFlood',
+  'feFuncA',
+  'feFuncB',
+  'feFuncG',
+  'feFuncR',
+  'feGaussianBlur',
+  'feImage',
+  'feMerge',
+  'feMergeNode',
+  'feMorphology',
+  'feOffset',
+  'feSpecularLighting',
+  'feTile',
+  'feTurbulence',
+  'foreignObject',
   'linearGradient',
+  'marker',
+  'mask',
+  'metadata',
   'radialGradient',
+  'pattern',
   'stop',
+  'style',
   'text',
+  'title',
   'tspan',
   'use',
   'symbol',
   'view',
 ]);
+
+const STYLE_KEYS = new WeakMap<Element, Set<string>>();
+const CLASS_LIST_KEYS = new WeakMap<Element, Set<string>>();
 
 /**
  * 将 JSX 风格事件属性名转换为 DOM 事件名。
@@ -46,35 +83,60 @@ function eventName(prop: string): string | null {
 export function setStyle(el: any, value: any): void {
   if (value == null) {
     el.removeAttribute('style');
+    STYLE_KEYS.delete(el);
     return;
   }
 
   if (typeof value === 'string') {
     el.style.cssText = value;
+    STYLE_KEYS.delete(el);
     return;
   }
 
-  Object.keys(value || {}).forEach((name) => {
-    const styleValue = access(value[name]);
+  const previous = STYLE_KEYS.get(el) || new Set<string>();
+  const next = new Set<string>();
+  const styleMap = value || {};
+
+  Object.keys(styleMap).forEach((name) => {
+    next.add(name);
+    previous.delete(name);
+    const styleValue = access(styleMap[name]);
     el.style[name] = styleValue == null ? '' : String(styleValue);
   });
+
+  previous.forEach((name) => {
+    el.style[name] = '';
+  });
+
+  STYLE_KEYS.set(el, next);
 }
 
-/**
- * 根据对象形式批量切换 class。
- *
- * @param {Element} el - 目标元素。
- * @param {Object} value - class 到布尔值/访问器的映射。
- * @returns {void}
- */
-function setClassList(
+export function setStyleProperty(el: any, name: string, value: any): void {
+  const keys = STYLE_KEYS.get(el);
+  keys?.delete(name);
+  const styleValue = access(value);
+  el.style[name] = styleValue == null ? '' : String(styleValue);
+}
+
+export function setClassList(
   el: Element,
   value: Record<string, any> | null | undefined
 ): void {
+  const previous = CLASS_LIST_KEYS.get(el) || new Set<string>();
+  const next = new Set<string>();
   const classMap = value || {};
+
   Object.keys(classMap).forEach((name) => {
+    next.add(name);
+    previous.delete(name);
     el.classList.toggle(name, !!access(classMap[name]));
   });
+
+  previous.forEach((name) => {
+    el.classList.remove(name);
+  });
+
+  CLASS_LIST_KEYS.set(el, next);
 }
 
 /**

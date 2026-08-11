@@ -96,11 +96,11 @@ interface ElementProps<T extends Element = Element> {
   children?: Renderable;
   class?: MaybeAccessor<string | null | undefined>;
   className?: MaybeAccessor<string | null | undefined>;
-  classList?: Record<string, MaybeAccessor<boolean>>;
+  classList?: MaybeAccessor<Record<string, MaybeAccessor<boolean>>>;
   ref?: ((element: T) => void) | {
     current?: T | null;
   };
-  style?: string | Partial<CSSStyleDeclaration> | Record<string, MaybeAccessor<unknown>>;
+  style?: MaybeAccessor<string | Partial<CSSStyleDeclaration> | Record<string, MaybeAccessor<unknown>>>;
   [key: `on${string}`]: ((event: Event) => void) | undefined;
   [name: string]: unknown;
 }
@@ -473,7 +473,7 @@ declare function bindAttr(el: Element, name: string, signal: MaybeAccessor<any>)
  * @param {*|Function} signal - 单个样式值或访问器。
  * @returns {Object} effect 计算节点。
  */
-declare function bindStyle(el: any, name: string | Record<string, any>, signal?: MaybeAccessor<any>): Computation;
+declare function bindStyle(el: any, name: string | MaybeAccessor<Record<string, any>>, signal?: MaybeAccessor<any>): Computation;
 /**
  * 根据 signal 切换元素 class。
  *
