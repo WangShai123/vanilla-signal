@@ -5,7 +5,11 @@ import {
   createEffect,
   createReadonly,
   flushSync,
+  isReadonlyStore,
+  isStore,
+  raw,
   snapshot,
+  storeVersion,
 } from '../../src/index';
 
 describe('store proxy module', () => {
@@ -37,5 +41,78 @@ describe('store proxy module', () => {
     (state as { count: number }).count = 2;
 
     expect(state.count).toBe(1);
+  });
+
+  it('throws readonly mutations in strict mode', () => {
+    const state = createReadonly(
+      { count: 1, items: ['a'] },
+      { strictReadonly: true }
+    );
+
+    expect(() => {
+      (state as { count: number }).count = 2;
+    }).toThrow(TypeError);
+    expect(() => {
+      (state as unknown as { items: string[] }).items.push('b');
+    }).toThrow(TypeError);
+    expect(state.count).toBe(1);
+    expect(state.items).toEqual(['a']);
+  });
+
+  it('exposes formal store, readonly, raw and version helpers', () => {
+    const source = { count: 1 };
+    const state = createDeepStore(source);
+
+    expect(isStore(state)).toBe(true);
+    expect(isStore(source)).toBe(false);
+    expect(isReadonlyStore(state)).toBe(false);
+    expect(raw(state, { warn: false })).toBe(source);
+
+    const versions: number[] = [];
+    createEffect(() => {
+      versions.push(storeVersion(state));
+    });
+
+    flushSync(() => {
+      state.count = 2;
+    });
+
+    expect(versions).toEqual([0, 1]);
+  });
+
+  it('snapshots enumerable symbol keys and keeps non-enumerable keys private', () => {
+    const token = Symbol('token');
+    const source = {
+      name: 'Ada',
+      [token]: 'secret',
+    };
+    Object.defineProperty(source, 'hidden', {
+      value: 'private',
+      enumerable: false,
+    });
+
+    const state = createDeepStore(source);
+    const data = snapshot(state) as typeof source & { hidden?: string };
+
+    expect(data.name).toBe('Ada');
+    expect(data[token]).toBe('secret');
+    expect(data.hidden).toBeUndefined();
+  });
+
+  it('does not proxy non-plain objects', () => {
+    class User {
+      name = 'Ada';
+    }
+
+    const state = createDeepStore({
+      date: new Date('2026-08-11T00:00:00Z'),
+      map: new Map([['a', 1]]),
+      user: new User(),
+    });
+
+    expect(isStore(state.date)).toBe(false);
+    expect(isStore(state.map)).toBe(false);
+    expect(isStore(state.user)).toBe(false);
+    expect(snapshot(state).user).toBeInstanceOf(User);
   });
 });

@@ -33,3 +33,11 @@
 - feat: 记录 source update、dependency add/remove、computation run/dispose/error、store/resource/list 等关键调试事件。
 - fix: 错误事件携带 owner path 和 computation 摘要，便于定位业务回调来源。
 - test: 补充 devtools 协议、graph snapshot、store/resource/list 事件和错误 owner path 回归测试。
+
+## 1.1.8
+
+- feat: 新增 `isStore`、`isReadonlyStore`、`raw`、`storeVersion` 正式 Store 辅助 API，替代 `__raw/__isStore/__version__` 字符串约定。
+- feat: `createReadonly` 支持 `strictReadonly`，只读写入、删除和数组变异可升级为 `TypeError`。
+- fix: `unwrap/snapshot` 仅解包 plain object/array，支持 enumerable symbol key，保留 Date/Map/Set/class instance 边界。
+- docs: 明确 Store 代理边界、raw mutation 不触发更新、readonly 运行时行为和快照边界。
+- test: 补充 strict readonly、raw/store helper、symbol snapshot 和非 plain object 边界测试。

@@ -72,6 +72,12 @@ interface ListOptions<T = unknown, K = unknown> extends DebugOptions {
   key?: (item: T, index: number) => K;
   fallback?: Renderable;
 }
+interface StoreOptions extends DebugOptions {
+  strictReadonly?: boolean;
+}
+interface RawOptions {
+  warn?: boolean;
+}
 interface ForProps<T = unknown, K = unknown> extends ListOptions<T, K> {
   each: MaybeAccessor<readonly T[]>;
   children?: Renderable | ((item: Accessor<T>, index: Accessor<number>) => Renderable);
@@ -81,8 +87,9 @@ interface ShowProps<T = unknown> {
   children?: Renderable | ((value: NonNullable<T>) => Renderable);
   fallback?: Renderable;
 }
-type DeepReadonly<T> = T extends ((...args: any[]) => unknown) ? T : T extends readonly (infer Item)[] ? ReadonlyArray<DeepReadonly<Item>> : T extends object ? { readonly [Key in keyof T]: DeepReadonly<T[Key]>; } : T;
-type UnwrapStore<T> = T extends ((...args: any[]) => unknown) ? T : T extends readonly (infer Item)[] ? UnwrapStore<Item>[] : T extends object ? { -readonly [Key in keyof T]: UnwrapStore<T[Key]>; } : T;
+type StoreLeaf = Date | RegExp | Map<unknown, unknown> | Set<unknown> | WeakMap<object, unknown> | WeakSet<object> | Promise<unknown>;
+type DeepReadonly<T> = T extends ((...args: any[]) => unknown) ? T : T extends StoreLeaf ? T : T extends readonly (infer Item)[] ? ReadonlyArray<DeepReadonly<Item>> : T extends object ? { readonly [Key in keyof T]: DeepReadonly<T[Key]>; } : T;
+type UnwrapStore<T> = T extends ((...args: any[]) => unknown) ? T : T extends StoreLeaf ? T : T extends readonly (infer Item)[] ? UnwrapStore<Item>[] : T extends object ? { -readonly [Key in keyof T]: UnwrapStore<T[Key]>; } : T;
 type AccessorValue<T> = T extends (() => infer Value) ? Value : T;
 type AccessorValues<T extends readonly unknown[]> = T extends readonly [] ? readonly [] : T extends readonly [infer First, ...infer Rest] ? readonly [AccessorValue<First>, ...AccessorValues<Rest>] : readonly AccessorValue<T[number]>[];
 interface ElementProps<T extends Element = Element> {
@@ -338,6 +345,10 @@ declare function createErrorBoundary(fn: () => void, fallback?: any): {
 declare function catchError<T = any>(fn: () => T, fallback: T | ((error: any) => T)): T;
 //#endregion
 //#region src/store/proxy.d.ts
+declare function isStore(value: unknown): boolean;
+declare function isReadonlyStore(value: unknown): boolean;
+declare function raw<T = any>(value: T, options?: RawOptions): T;
+declare function storeVersion(value: unknown): number;
 /**
  * 深度解包 store proxy，生成普通对象或数组快照。
  *
@@ -363,7 +374,7 @@ declare function snapshot$1<T = any>(value: T): UnwrapStore<T>;
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 响应式 store proxy。
  */
-declare function createStore<T extends object = Record<string, any>>(target?: T, options?: DebugOptions): T;
+declare function createStore<T extends object = Record<string, any>>(target?: T, options?: StoreOptions): T;
 /**
  * 创建深层响应式 store。
  *
@@ -372,7 +383,7 @@ declare function createStore<T extends object = Record<string, any>>(target?: T,
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 深层响应式 store proxy。
  */
-declare function createDeepStore<T extends object = Record<string, any>>(target?: T, options?: DebugOptions): T;
+declare function createDeepStore<T extends object = Record<string, any>>(target?: T, options?: StoreOptions): T;
 /**
  * 创建深层只读 store。
  *
@@ -381,7 +392,7 @@ declare function createDeepStore<T extends object = Record<string, any>>(target?
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 只读 store proxy。
  */
-declare function createReadonly<T extends object = Record<string, any>>(target?: T, options?: DebugOptions): DeepReadonly<T>;
+declare function createReadonly<T extends object = Record<string, any>>(target?: T, options?: StoreOptions): DeepReadonly<T>;
 /**
  * 在 batch 中对 store 执行可变更新。
  *
@@ -614,4 +625,4 @@ declare function emit(type: string | SignalDevtoolsEvent, payload?: Record<strin
 declare function getDevtoolsSnapshot(): SignalGraphSnapshot;
 declare const snapshot: typeof getDevtoolsSnapshot;
 //#endregion
-export { type Accessor, type Component, type Computation, type DebugOptions, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, For, type ForProps, Fragment, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, Show, type ShowProps, type SignalDevtoolsEvent, type SignalDevtoolsHook, type SignalGraphComputationNode, type SignalGraphDependency, type SignalGraphOwnerNode, type SignalGraphSnapshot, type SignalGraphSourceNode, type SignalGraphTrigger, type SignalOptions, type SignalTuple, type UnwrapStore, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createWatch, snapshot as devtoolsSnapshot, emit, flushSync, getDevtoolsSnapshot, getOwner, h, html, insert, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, render, snapshot$1 as snapshot, startTransition, untrack, unwrap };
+export { type Accessor, type Component, type Computation, type DebugOptions, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, For, type ForProps, Fragment, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type RawOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, Show, type ShowProps, type SignalDevtoolsEvent, type SignalDevtoolsHook, type SignalGraphComputationNode, type SignalGraphDependency, type SignalGraphOwnerNode, type SignalGraphSnapshot, type SignalGraphSourceNode, type SignalGraphTrigger, type SignalOptions, type SignalTuple, type StoreOptions, type UnwrapStore, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createWatch, snapshot as devtoolsSnapshot, emit, flushSync, getDevtoolsSnapshot, getOwner, h, html, insert, isReadonlyStore, isStore, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, raw, render, snapshot$1 as snapshot, startTransition, storeVersion, untrack, unwrap };

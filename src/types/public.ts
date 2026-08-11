@@ -109,6 +109,14 @@ export interface ListOptions<T = unknown, K = unknown> extends DebugOptions {
   fallback?: Renderable;
 }
 
+export interface StoreOptions extends DebugOptions {
+  strictReadonly?: boolean;
+}
+
+export interface RawOptions {
+  warn?: boolean;
+}
+
 export interface ForProps<T = unknown, K = unknown> extends ListOptions<T, K> {
   each: MaybeAccessor<readonly T[]>;
   children?:
@@ -122,21 +130,34 @@ export interface ShowProps<T = unknown> {
   fallback?: Renderable;
 }
 
+type StoreLeaf =
+  | Date
+  | RegExp
+  | Map<unknown, unknown>
+  | Set<unknown>
+  | WeakMap<object, unknown>
+  | WeakSet<object>
+  | Promise<unknown>;
+
 export type DeepReadonly<T> = T extends (...args: any[]) => unknown
   ? T
-  : T extends readonly (infer Item)[]
-    ? ReadonlyArray<DeepReadonly<Item>>
-    : T extends object
-      ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
-      : T;
+  : T extends StoreLeaf
+    ? T
+    : T extends readonly (infer Item)[]
+      ? ReadonlyArray<DeepReadonly<Item>>
+      : T extends object
+        ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
+        : T;
 
 export type UnwrapStore<T> = T extends (...args: any[]) => unknown
   ? T
-  : T extends readonly (infer Item)[]
-    ? UnwrapStore<Item>[]
-    : T extends object
-      ? { -readonly [Key in keyof T]: UnwrapStore<T[Key]> }
-      : T;
+  : T extends StoreLeaf
+    ? T
+    : T extends readonly (infer Item)[]
+      ? UnwrapStore<Item>[]
+      : T extends object
+        ? { -readonly [Key in keyof T]: UnwrapStore<T[Key]> }
+        : T;
 
 export type AccessorValue<T> = T extends () => infer Value ? Value : T;
 export type AccessorValues<T extends readonly unknown[]> = T extends readonly []

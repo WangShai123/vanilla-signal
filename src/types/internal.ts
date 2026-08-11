@@ -65,6 +65,8 @@ export interface ComputationOptions {
 export interface StoreMeta {
   id: number;
   name?: string;
+  readonly?: boolean;
+  strictReadonly?: boolean;
   deps: Map<PropertyKey, SignalTuple<number>>;
 }
 

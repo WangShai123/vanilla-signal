@@ -11,6 +11,10 @@ import {
   createRoot,
   createSignal,
   getDevtoolsSnapshot,
+  isReadonlyStore,
+  isStore,
+  raw,
+  storeVersion,
   createWatch,
   h,
   jsx,
@@ -20,11 +24,13 @@ import {
   type DebugOptions,
   type ForProps,
   type MemoAccessor,
+  type RawOptions,
   type ResourceControls,
   type ResourceState,
   type RootController,
   type SignalDevtoolsEvent,
   type SignalGraphSnapshot,
+  type StoreOptions,
   type UnwrapStore,
 } from '../../src/index';
 
@@ -137,6 +143,16 @@ describe('public TypeScript contract', () => {
 
     expectTypeOf(snapshot(readonlyState)).toEqualTypeOf<UnwrapStore<User>>();
     expectTypeOf(unwrap(readonlyState)).toEqualTypeOf<UnwrapStore<User>>();
+
+    const storeOptions: StoreOptions = { strictReadonly: true };
+    const rawOptions: RawOptions = { warn: false };
+    expectTypeOf(
+      createDeepStore<User>(state, storeOptions)
+    ).toEqualTypeOf<User>();
+    expectTypeOf(raw(state, rawOptions)).toEqualTypeOf<User>();
+    expectTypeOf(isStore(state)).toEqualTypeOf<boolean>();
+    expectTypeOf(isReadonlyStore(readonlyState)).toEqualTypeOf<boolean>();
+    expectTypeOf(storeVersion(state)).toEqualTypeOf<number>();
   });
 
   it('types list helpers and control-flow components', () => {

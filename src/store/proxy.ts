@@ -8,9 +8,10 @@ import {
 import { emit, nextStoreId } from '../devtools/hook';
 import type { AnyFn, StoreMeta } from '../types/internal';
 import type {
-  DebugOptions,
   DeepReadonly,
+  RawOptions,
   SignalTuple,
+  StoreOptions,
   UnwrapStore,
 } from '../types/public';
 
@@ -33,6 +34,9 @@ const DEEP_STORE_CACHE = new WeakMap<object, any>();
 const READONLY_CACHE = new WeakMap<object, any>();
 // proxy 到原始对象的反向映射，用于 unwrap 与写入前去代理。
 const PROXY_TO_RAW = new WeakMap<object, any>();
+const STORE_PROXIES = new WeakSet<object>();
+const READONLY_PROXIES = new WeakSet<object>();
+const RAW_WARNING = new WeakSet<object>();
 
 /**
  * 获取原始 store 对象的响应式元数据。
@@ -51,9 +55,12 @@ function getStoreMeta(target: object): StoreMeta {
   return meta;
 }
 
-function setStoreDebugInfo(target: object, options?: DebugOptions): StoreMeta {
+function setStoreDebugInfo(target: object, options?: StoreOptions): StoreMeta {
   const meta = getStoreMeta(target);
   meta.name = options?.debugName || options?.name || meta.name;
+  if (options?.strictReadonly !== undefined) {
+    meta.strictReadonly = options.strictReadonly;
+  }
   return meta;
 }
 
@@ -126,6 +133,23 @@ function emitStoreEvent(
   });
 }
 
+function readonlyViolation(
+  target: object,
+  message: string,
+  key: PropertyKey,
+  operation: string
+): true {
+  const meta = getStoreMeta(target);
+  emitStoreEvent('store:readonly-violation', target, key, { operation });
+
+  if (meta.strictReadonly) {
+    throw new TypeError(message);
+  }
+
+  console.warn(message);
+  return true;
+}
+
 /**
  * 只解开一层 Proxy，返回其原始对象。
  *
@@ -136,6 +160,38 @@ function emitStoreEvent(
  */
 function unwrapShallow<T = any>(value: T): any {
   return isObject(value) ? PROXY_TO_RAW.get(value) || value : value;
+}
+
+export function isStore(value: unknown): boolean {
+  return isObject(value) && STORE_PROXIES.has(value);
+}
+
+export function isReadonlyStore(value: unknown): boolean {
+  return isObject(value) && READONLY_PROXIES.has(value);
+}
+
+export function raw<T = any>(value: T, options: RawOptions = {}): T {
+  const rawValue = unwrapShallow(value);
+
+  if (
+    rawValue !== value &&
+    isObject(rawValue) &&
+    options.warn !== false &&
+    !RAW_WARNING.has(rawValue)
+  ) {
+    RAW_WARNING.add(rawValue);
+    console.warn(
+      '[signal] Mutating raw store objects is not tracked. Write through the store proxy instead.'
+    );
+  }
+
+  return rawValue;
+}
+
+export function storeVersion(value: unknown): number {
+  const target = unwrapShallow(value);
+  if (!isObject(target) || !STORE_META.has(target)) return 0;
+  return getStoreDep(target, STORE_VERSION)[0]();
 }
 
 /**
@@ -153,6 +209,7 @@ export function unwrap<T = any>(
 ): UnwrapStore<T> {
   const raw = unwrapShallow(value);
   if (!isObject(raw)) return raw as UnwrapStore<T>;
+  if (!isWrappable(raw)) return raw as UnwrapStore<T>;
   if (seen.has(raw)) return seen.get(raw) as UnwrapStore<T>;
 
   if (Array.isArray(raw)) {
@@ -162,10 +219,12 @@ export function unwrap<T = any>(
     return output as UnwrapStore<T>;
   }
 
-  const output: Record<string, any> = {};
+  const output: Record<PropertyKey, any> = {};
   seen.set(raw, output);
-  Object.keys(raw).forEach((key) => {
-    output[key] = unwrap((raw as Record<string, any>)[key], seen);
+  Reflect.ownKeys(raw).forEach((key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(raw, key);
+    if (!descriptor?.enumerable) return;
+    output[key] = unwrap((raw as Record<PropertyKey, any>)[key], seen);
   });
   return output as UnwrapStore<T>;
 }
@@ -281,8 +340,11 @@ function createArrayMethod(
   if (ARRAY_MUTATORS.has(key)) {
     return (...args) => {
       if (readonly) {
-        console.warn(
-          `[signal] Cannot call mutating array method "${key}" on readonly store`
+        readonlyViolation(
+          target,
+          `[signal] Cannot call mutating array method "${key}" on readonly store`,
+          key,
+          'array'
         );
         return key === 'sort' || key === 'reverse' ? receiver : undefined;
       }
@@ -321,11 +383,12 @@ function createProxy<T = any>(
   target: T,
   deep: boolean,
   readonly: boolean,
-  options?: DebugOptions
+  options?: StoreOptions
 ): T {
   target = unwrapShallow(target) as T;
   if (!isWrappable(target)) return target;
-  setStoreDebugInfo(target as object, options);
+  const meta = setStoreDebugInfo(target as object, options);
+  if (readonly) meta.readonly = true;
 
   const cache: WeakMap<object, any> = readonly
     ? READONLY_CACHE
@@ -338,12 +401,6 @@ function createProxy<T = any>(
     get(obj, key, receiver) {
       if (key === RAW) return obj;
       if (key === IS_STORE) return true;
-      if (key === '__raw') return obj;
-      if (key === '__isStore') return true;
-      if (key === '__version__') {
-        trackKey(obj, STORE_VERSION);
-        return getStoreDep(obj, STORE_VERSION)[0]();
-      }
 
       if (
         Array.isArray(obj) &&
@@ -361,14 +418,18 @@ function createProxy<T = any>(
 
       const value = Reflect.get(obj, key, receiver);
       return deep && isWrappable(value)
-        ? createProxy(value, true, readonly)
+        ? createProxy(value, true, readonly, options)
         : value;
     },
 
     set(obj, key, value, receiver) {
       if (readonly) {
-        console.warn(`[signal] Cannot set "${String(key)}" on readonly store`);
-        return true;
+        return readonlyViolation(
+          obj,
+          `[signal] Cannot set "${String(key)}" on readonly store`,
+          key,
+          'set'
+        );
       }
 
       const oldLength = Array.isArray(obj) ? obj.length : 0;
@@ -408,10 +469,12 @@ function createProxy<T = any>(
 
     deleteProperty(obj, key) {
       if (readonly) {
-        console.warn(
-          `[signal] Cannot delete "${String(key)}" on readonly store`
+        return readonlyViolation(
+          obj,
+          `[signal] Cannot delete "${String(key)}" on readonly store`,
+          key,
+          'delete'
         );
-        return true;
       }
 
       if (!Object.prototype.hasOwnProperty.call(obj, key)) return true;
@@ -446,6 +509,8 @@ function createProxy<T = any>(
 
   cache.set(target as object, proxy);
   PROXY_TO_RAW.set(proxy, target);
+  STORE_PROXIES.add(proxy);
+  if (readonly) READONLY_PROXIES.add(proxy);
   return proxy as T;
 }
 
@@ -459,7 +524,7 @@ function createProxy<T = any>(
  */
 export function createStore<T extends object = Record<string, any>>(
   target: T = {} as T,
-  options?: DebugOptions
+  options?: StoreOptions
 ): T {
   return createProxy(target, false, false, options);
 }
@@ -474,7 +539,7 @@ export function createStore<T extends object = Record<string, any>>(
  */
 export function createDeepStore<T extends object = Record<string, any>>(
   target: T = {} as T,
-  options?: DebugOptions
+  options?: StoreOptions
 ): T {
   return createProxy(target, true, false, options);
 }
@@ -489,7 +554,7 @@ export function createDeepStore<T extends object = Record<string, any>>(
  */
 export function createReadonly<T extends object = Record<string, any>>(
   target: T = {} as T,
-  options?: DebugOptions
+  options?: StoreOptions
 ): DeepReadonly<T> {
   return createProxy(target, true, true, options) as DeepReadonly<T>;
 }

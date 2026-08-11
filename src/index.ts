@@ -13,6 +13,7 @@ export type {
   MaybeAccessor,
   MemoAccessor,
   MemoOptions,
+  RawOptions,
   Renderable,
   ResourceAccessor,
   ResourceControls,
@@ -32,6 +33,7 @@ export type {
   SignalGraphSourceNode,
   SignalGraphTrigger,
   SignalTuple,
+  StoreOptions,
   UnwrapStore,
 } from './types/public';
 
@@ -60,8 +62,12 @@ export {
   createDeepStore,
   createReadonly,
   createStore,
+  isReadonlyStore,
+  isStore,
   produce,
+  raw,
   snapshot,
+  storeVersion,
   unwrap,
 } from './store/proxy';
 export { createResource } from './async/resource';

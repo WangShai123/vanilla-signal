@@ -27,6 +27,8 @@ Types 模块分为 public 类型和 internal 类型。
 - `ShowProps<T>`
 - `DeepReadonly<T>`
 - `UnwrapStore<T>`
+- `StoreOptions`
+- `RawOptions`
 - `ElementProps<T>`
 - `DebugOptions`
 - `SignalDevtoolsEvent`

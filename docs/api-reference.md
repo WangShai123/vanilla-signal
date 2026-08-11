@@ -31,14 +31,18 @@ import { createSignal, createEffect } from 'vanilla-signal';
 
 ## Store
 
-| API               | 用途                    |
-| ----------------- | ----------------------- |
-| `createStore`     | 创建浅层 store          |
-| `createDeepStore` | 创建深层 store          |
-| `createReadonly`  | 创建深层只读 store      |
-| `produce`         | 在 batch 中执行可变更新 |
-| `unwrap`          | 深度解开 store proxy    |
-| `snapshot`        | 创建普通对象快照        |
+| API               | 用途                            |
+| ----------------- | ------------------------------- |
+| `createStore`     | 创建浅层 store                  |
+| `createDeepStore` | 创建深层 store                  |
+| `createReadonly`  | 创建深层只读 store              |
+| `isStore`         | 判断是否为 store proxy          |
+| `isReadonlyStore` | 判断是否为 readonly store proxy |
+| `raw`             | 获取 store 原始对象             |
+| `storeVersion`    | 读取 store 整体版本             |
+| `produce`         | 在 batch 中执行可变更新         |
+| `unwrap`          | 深度解开 store proxy            |
+| `snapshot`        | 创建普通对象快照                |
 
 ## Async
 
@@ -84,4 +88,4 @@ import { createSignal, createEffect } from 'vanilla-signal';
 
 ## Types
 
-常用类型包括 `Accessor`、`Setter`、`SignalTuple`、`MemoAccessor`、`Renderable`、`Component`、`ResourceAccessor`、`ResourceControls`、`ForProps`、`ShowProps`、`DeepReadonly`、`UnwrapStore`、`DebugOptions`、`SignalDevtoolsEvent`、`SignalGraphSnapshot`。
+常用类型包括 `Accessor`、`Setter`、`SignalTuple`、`MemoAccessor`、`Renderable`、`Component`、`ResourceAccessor`、`ResourceControls`、`ForProps`、`ShowProps`、`DeepReadonly`、`UnwrapStore`、`StoreOptions`、`RawOptions`、`DebugOptions`、`SignalDevtoolsEvent`、`SignalGraphSnapshot`。
