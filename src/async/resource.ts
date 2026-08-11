@@ -1,4 +1,5 @@
 import { access, createEffect } from '../core/runtime';
+import { emit, errorSummary } from '../devtools/hook';
 import { createDeepStore } from '../store/proxy';
 import type {
   MaybeAccessor,
@@ -30,6 +31,7 @@ export function createResource<T = any>(
   } else {
     options = options || {};
   }
+  const resourceName = options.debugName || options.name;
 
   const state = createDeepStore<ResourceState<T, any>>({
     data: options.initialValue,
@@ -82,7 +84,10 @@ export function createResource<T = any>(
     const delay = options.loadingDelay || 0;
 
     //  abort 前一个未完成的请求，并创建新的 AbortController
-    if (controller) controller.abort();
+    if (controller) {
+      controller.abort();
+      emit('resource:abort', { name: resourceName, requestId: id - 1 });
+    }
     controller =
       typeof AbortController !== 'undefined' ? new AbortController() : null;
 
@@ -90,6 +95,12 @@ export function createResource<T = any>(
     state.error = null;
     state.isStale = hasData();
     setLoading(!hasData() || refetching, delay);
+    emit('resource:start', {
+      name: resourceName,
+      requestId: id,
+      value,
+      refetching,
+    });
 
     // 执行数据获取逻辑，处理成功响应与异常情况
     pending = Promise.resolve(
@@ -107,6 +118,11 @@ export function createResource<T = any>(
         state.latest = data;
         state.loading = false;
         state.isStale = false;
+        emit('resource:success', {
+          name: resourceName,
+          requestId: id,
+          stale: false,
+        });
         return data;
       })
       .catch((error: any) => {
@@ -118,6 +134,11 @@ export function createResource<T = any>(
           state.loading = false;
           state.isStale = false;
         }
+        emit('resource:error', {
+          name: resourceName,
+          requestId: id,
+          error: errorSummary(error),
+        });
         throw error;
       });
 
@@ -171,6 +192,7 @@ export function createResource<T = any>(
             ? (value as (previous: T | undefined) => T)(state.data)
             : value;
         state.latest = state.data;
+        emit('resource:mutate', { name: resourceName });
       },
       reload(value?: any) {
         return load(

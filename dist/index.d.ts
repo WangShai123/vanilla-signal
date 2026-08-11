@@ -14,10 +14,14 @@ type SignalTuple<T = unknown> = [Accessor<T>, Setter<T>];
 type MaybeAccessor<T = unknown> = T | (() => T);
 type Renderable = Node | string | number | boolean | null | undefined | readonly Renderable[] | (() => Renderable);
 type Component<P = Record<string, unknown>> = (props: P) => Renderable;
-interface SignalOptions<T = unknown> {
+interface DebugOptions {
+  name?: string;
+  debugName?: string;
+}
+interface SignalOptions<T = unknown> extends DebugOptions {
   equals?: false | Equality<T>;
 }
-interface EffectOptions {
+interface EffectOptions extends DebugOptions {
   defer?: boolean;
   priority?: number;
 }
@@ -50,7 +54,7 @@ interface ResourceFetcherContext<S = unknown> {
   signal?: AbortSignal;
 }
 type ResourceFetcher<T = unknown, S = undefined> = (value: S, context: ResourceFetcherContext<S>) => T | Promise<T>;
-interface ResourceOptions<T = unknown, _S = unknown, E = Error> {
+interface ResourceOptions<T = unknown, _S = unknown, E = Error> extends DebugOptions {
   initialValue?: T;
   loadingDelay?: number;
   suspense?: boolean;
@@ -64,7 +68,7 @@ interface ResourceControls<T = unknown, S = unknown, E = Error> {
   reload: (value?: S) => Promise<T>;
   refetch: (value?: S) => Promise<T>;
 }
-interface ListOptions<T = unknown, K = unknown> {
+interface ListOptions<T = unknown, K = unknown> extends DebugOptions {
   key?: (item: T, index: number) => K;
   fallback?: Renderable;
 }
@@ -93,10 +97,69 @@ interface ElementProps<T extends Element = Element> {
   [key: `on${string}`]: ((event: Event) => void) | undefined;
   [name: string]: unknown;
 }
+interface SignalDevtoolsEvent<T extends string = string> {
+  type: T;
+  timestamp: number;
+  payload: Record<string, unknown>;
+}
+interface SignalDevtoolsHook {
+  enabled?: boolean;
+  emit?: (event: SignalDevtoolsEvent) => void;
+  snapshot?: () => SignalGraphSnapshot;
+}
+interface SignalGraphSourceNode {
+  id: number;
+  type: 'signal' | 'memo' | 'store-key';
+  name?: string;
+  ownerId?: number | null;
+  storeId?: number;
+  key?: string;
+  observers: number[];
+  disposed?: boolean;
+}
+interface SignalGraphComputationNode {
+  id: number;
+  type: string;
+  name?: string;
+  ownerId?: number | null;
+  sources: number[];
+  observers: number[];
+  disposed: boolean;
+  lastTrigger?: SignalGraphTrigger;
+}
+interface SignalGraphOwnerNode {
+  id: number;
+  type: string;
+  name?: string;
+  parentId?: number | null;
+  ownedIds: number[];
+  disposed: boolean;
+  path: string;
+}
+interface SignalGraphDependency {
+  sourceId: number;
+  computationId: number;
+}
+interface SignalGraphTrigger {
+  sourceId?: number;
+  sourceType?: string;
+  name?: string;
+  key?: string;
+  storeId?: number;
+}
+interface SignalGraphSnapshot {
+  version: number;
+  sources: SignalGraphSourceNode[];
+  computations: SignalGraphComputationNode[];
+  owners: SignalGraphOwnerNode[];
+  dependencies: SignalGraphDependency[];
+}
 //#endregion
 //#region src/types/internal.d.ts
 interface OwnerNode {
+  ownerId: number;
   type: string;
+  name?: string;
   parent?: OwnerNode | null;
   owner?: OwnerNode | null;
   owned: any[];
@@ -242,7 +305,7 @@ declare function onMount(fn: () => void): void;
  * @param {Function} [fn] - 创建作用域后立即执行的函数。
  * @returns {Object} 包含 result、dispose 和 run 的作用域对象。
  */
-declare function createScope<T = any>(fn?: () => T): {
+declare function createScope<T = any>(fn?: () => T, options?: DebugOptions): {
   result: T | undefined;
   dispose: () => void;
   run: <R = any>(fn: () => R) => R | undefined;
@@ -255,7 +318,7 @@ declare function createScope<T = any>(fn?: () => T): {
  * @param {Function} fn - 根作用域回调，接收 dispose 函数。
  * @returns {*} fn 的返回值；如果返回 undefined，则返回默认作用域控制对象。
  */
-declare function createRoot<T = any>(fn: (dispose: () => void) => T): T extends void ? RootController : T;
+declare function createRoot<T = any>(fn: (dispose: () => void) => T, options?: DebugOptions): T extends void ? RootController : T;
 declare function createErrorBoundary(fn: () => void, fallback?: any): {
   error: Accessor<any>;
   fallback: any;
@@ -291,7 +354,7 @@ declare function unwrap<T = any>(value: T, seen?: WeakMap<object, any>): UnwrapS
  * @param {*} value - store、数组或普通值。
  * @returns {*} 解包后的快照。
  */
-declare function snapshot<T = any>(value: T): UnwrapStore<T>;
+declare function snapshot$1<T = any>(value: T): UnwrapStore<T>;
 /**
  * 创建浅层响应式 store。
  *
@@ -300,7 +363,7 @@ declare function snapshot<T = any>(value: T): UnwrapStore<T>;
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 响应式 store proxy。
  */
-declare function createStore<T extends object = Record<string, any>>(target?: T): T;
+declare function createStore<T extends object = Record<string, any>>(target?: T, options?: DebugOptions): T;
 /**
  * 创建深层响应式 store。
  *
@@ -309,7 +372,7 @@ declare function createStore<T extends object = Record<string, any>>(target?: T)
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 深层响应式 store proxy。
  */
-declare function createDeepStore<T extends object = Record<string, any>>(target?: T): T;
+declare function createDeepStore<T extends object = Record<string, any>>(target?: T, options?: DebugOptions): T;
 /**
  * 创建深层只读 store。
  *
@@ -318,7 +381,7 @@ declare function createDeepStore<T extends object = Record<string, any>>(target?
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 只读 store proxy。
  */
-declare function createReadonly<T extends object = Record<string, any>>(target?: T): DeepReadonly<T>;
+declare function createReadonly<T extends object = Record<string, any>>(target?: T, options?: DebugOptions): DeepReadonly<T>;
 /**
  * 在 batch 中对 store 执行可变更新。
  *
@@ -541,4 +604,14 @@ declare const jsxDEV: typeof jsx;
  */
 declare function html(markup: string): Node | Node[];
 //#endregion
-export { type Accessor, type Component, type Computation, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, For, type ForProps, Fragment, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, Show, type ShowProps, type SignalOptions, type SignalTuple, type UnwrapStore, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createWatch, flushSync, getOwner, h, html, insert, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, render, snapshot, startTransition, untrack, unwrap };
+//#region src/devtools/hook.d.ts
+declare global {
+  interface Window {
+    __SIGNAL_DEVTOOLS__?: SignalDevtoolsHook;
+  }
+}
+declare function emit(type: string | SignalDevtoolsEvent, payload?: Record<string, unknown>): void;
+declare function getDevtoolsSnapshot(): SignalGraphSnapshot;
+declare const snapshot: typeof getDevtoolsSnapshot;
+//#endregion
+export { type Accessor, type Component, type Computation, type DebugOptions, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, For, type ForProps, Fragment, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, Show, type ShowProps, type SignalDevtoolsEvent, type SignalDevtoolsHook, type SignalGraphComputationNode, type SignalGraphDependency, type SignalGraphOwnerNode, type SignalGraphSnapshot, type SignalGraphSourceNode, type SignalGraphTrigger, type SignalOptions, type SignalTuple, type UnwrapStore, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createWatch, snapshot as devtoolsSnapshot, emit, flushSync, getDevtoolsSnapshot, getOwner, h, html, insert, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, render, snapshot$1 as snapshot, startTransition, untrack, unwrap };

@@ -1,6 +1,18 @@
-import { batch, createSignal, isObject, isWrappable } from '../core/runtime';
+import {
+  batch,
+  createSignal,
+  isObject,
+  isWrappable,
+  setAccessorDevtoolsInfo,
+} from '../core/runtime';
+import { emit, nextStoreId } from '../devtools/hook';
 import type { AnyFn, StoreMeta } from '../types/internal';
-import type { DeepReadonly, SignalTuple, UnwrapStore } from '../types/public';
+import type {
+  DebugOptions,
+  DeepReadonly,
+  SignalTuple,
+  UnwrapStore,
+} from '../types/public';
 
 // 用于追踪 Store 迭代操作（如 for...of, Object.keys）的专用 Symbol key
 const ITERATE_KEY = Symbol('iterate');
@@ -33,10 +45,21 @@ const PROXY_TO_RAW = new WeakMap<object, any>();
 function getStoreMeta(target: object): StoreMeta {
   let meta = STORE_META.get(target);
   if (!meta) {
-    meta = { deps: new Map() };
+    meta = { id: nextStoreId(), deps: new Map() };
     STORE_META.set(target, meta);
   }
   return meta;
+}
+
+function setStoreDebugInfo(target: object, options?: DebugOptions): StoreMeta {
+  const meta = getStoreMeta(target);
+  meta.name = options?.debugName || options?.name || meta.name;
+  return meta;
+}
+
+function storeKeyName(meta: StoreMeta, key: PropertyKey): string {
+  const base = meta.name || `store#${meta.id}`;
+  return `${base}.${String(key)}`;
 }
 
 /**
@@ -53,6 +76,12 @@ function getStoreDep(target: object, key: PropertyKey): SignalTuple<number> {
   let dep = meta.deps.get(key);
   if (!dep) {
     dep = createSignal(0, { equals: false });
+    setAccessorDevtoolsInfo(dep[0], {
+      sourceType: 'store-key',
+      name: storeKeyName(meta, key),
+      storeId: meta.id,
+      key: String(key),
+    });
     meta.deps.set(key, dep);
   }
   return dep;
@@ -77,8 +106,24 @@ function trackKey(target: object, key: PropertyKey): void {
  * @returns {void}
  */
 function triggerKey(target: object, key: PropertyKey): void {
-  const dep = getStoreMeta(target).deps.get(key);
+  const meta = getStoreMeta(target);
+  const dep = meta.deps.get(key);
   if (dep) dep[1]((value) => value + 1);
+}
+
+function emitStoreEvent(
+  type: string,
+  target: object,
+  key: PropertyKey,
+  extra: Record<string, unknown> = {}
+): void {
+  const meta = getStoreMeta(target);
+  emit(type, {
+    storeId: meta.id,
+    name: meta.name,
+    key: String(key),
+    ...extra,
+  });
 }
 
 /**
@@ -247,6 +292,11 @@ function createArrayMethod(
       batch(() => {
         result = method.apply(target, args.map(unwrapShallow));
         triggerArrayMutation(target, key, args, oldLength, target.length);
+        emitStoreEvent('store:array', target, key, {
+          method: key,
+          oldLength,
+          newLength: target.length,
+        });
       });
 
       return result === target ? receiver : result;
@@ -267,9 +317,15 @@ function createArrayMethod(
  * @param {boolean} readonly - 是否创建只读代理。
  * @returns {*} proxy 或不可包装的原值。
  */
-function createProxy<T = any>(target: T, deep: boolean, readonly: boolean): T {
+function createProxy<T = any>(
+  target: T,
+  deep: boolean,
+  readonly: boolean,
+  options?: DebugOptions
+): T {
   target = unwrapShallow(target) as T;
   if (!isWrappable(target)) return target;
+  setStoreDebugInfo(target as object, options);
 
   const cache: WeakMap<object, any> = readonly
     ? READONLY_CACHE
@@ -326,6 +382,11 @@ function createProxy<T = any>(target: T, deep: boolean, readonly: boolean): T {
       batch(() => {
         triggerKey(obj, key);
         triggerKey(obj, STORE_VERSION);
+        emitStoreEvent('store:set', obj, key, {
+          previous,
+          next,
+          hadKey,
+        });
 
         if (!hadKey) triggerKey(obj, ITERATE_KEY);
 
@@ -362,6 +423,7 @@ function createProxy<T = any>(target: T, deep: boolean, readonly: boolean): T {
           triggerKey(obj, key);
           triggerKey(obj, ITERATE_KEY);
           triggerKey(obj, STORE_VERSION);
+          emitStoreEvent('store:delete', obj, key);
           if (Array.isArray(obj) && obj.length !== oldLength) {
             triggerKey(obj, 'length');
           }
@@ -396,9 +458,10 @@ function createProxy<T = any>(target: T, deep: boolean, readonly: boolean): T {
  * @returns {*} 响应式 store proxy。
  */
 export function createStore<T extends object = Record<string, any>>(
-  target: T = {} as T
+  target: T = {} as T,
+  options?: DebugOptions
 ): T {
-  return createProxy(target, false, false);
+  return createProxy(target, false, false, options);
 }
 
 /**
@@ -410,9 +473,10 @@ export function createStore<T extends object = Record<string, any>>(
  * @returns {*} 深层响应式 store proxy。
  */
 export function createDeepStore<T extends object = Record<string, any>>(
-  target: T = {} as T
+  target: T = {} as T,
+  options?: DebugOptions
 ): T {
-  return createProxy(target, true, false);
+  return createProxy(target, true, false, options);
 }
 
 /**
@@ -424,9 +488,10 @@ export function createDeepStore<T extends object = Record<string, any>>(
  * @returns {*} 只读 store proxy。
  */
 export function createReadonly<T extends object = Record<string, any>>(
-  target: T = {} as T
+  target: T = {} as T,
+  options?: DebugOptions
 ): DeepReadonly<T> {
-  return createProxy(target, true, true) as DeepReadonly<T>;
+  return createProxy(target, true, true, options) as DeepReadonly<T>;
 }
 
 /**

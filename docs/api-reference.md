@@ -74,6 +74,14 @@ import { createSignal, createEffect } from 'vanilla-signal';
 | `jsx` / `jsxs` / `jsxDEV` | JSX automatic runtime 与 tagged template |
 | `html`                    | 解析 HTML 字符串为节点                   |
 
+## Devtools
+
+| API                   | 用途                         |
+| --------------------- | ---------------------------- |
+| `emit`                | 手动发送 devtools 事件       |
+| `getDevtoolsSnapshot` | 获取响应式图快照             |
+| `devtoolsSnapshot`    | `getDevtoolsSnapshot` 的别名 |
+
 ## Types
 
-常用类型包括 `Accessor`、`Setter`、`SignalTuple`、`MemoAccessor`、`Renderable`、`Component`、`ResourceAccessor`、`ResourceControls`、`ForProps`、`ShowProps`、`DeepReadonly`、`UnwrapStore`。
+常用类型包括 `Accessor`、`Setter`、`SignalTuple`、`MemoAccessor`、`Renderable`、`Component`、`ResourceAccessor`、`ResourceControls`、`ForProps`、`ShowProps`、`DeepReadonly`、`UnwrapStore`、`DebugOptions`、`SignalDevtoolsEvent`、`SignalGraphSnapshot`。

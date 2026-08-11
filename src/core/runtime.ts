@@ -1,4 +1,22 @@
-import { emit } from '../devtools/hook';
+import {
+  computationSummary,
+  disposeComputationNode,
+  disposeOwnerNode,
+  disposeSource,
+  emit,
+  errorSummary,
+  markComputationTrigger,
+  nextOwnerId,
+  ownerPath,
+  ownerSummary,
+  registerComputation,
+  registerOwner,
+  registerSource,
+  sourceSummary,
+  updateComputation,
+  updateOwner,
+  updateSource,
+} from '../devtools/hook';
 import type {
   ComputationNode,
   ComputationOptions,
@@ -9,6 +27,7 @@ import type {
   Accessor,
   AccessorValues,
   Computation,
+  DebugOptions,
   EffectOptions,
   Equality,
   MaybeAccessor,
@@ -140,11 +159,14 @@ export function getOwner(): OwnerNode | null {
  */
 function createOwner(
   parent: OwnerNode | null,
-  type: string = 'owner'
+  type: string = 'owner',
+  name?: string
 ): OwnerNode {
   // 初始化所有者对象，包含基本属性和状态
   const owner = {
+    ownerId: nextOwnerId(),
     type,
+    name,
     parent,
     owned: [],
     cleanups: [],
@@ -155,8 +177,10 @@ function createOwner(
   // 如果存在有效的父级所有者（未 disposed），将当前所有者注册为子节点
   if (parent && !parent.disposed) {
     parent.owned.push(owner);
+    updateOwner(parent);
   }
 
+  registerOwner(owner);
   return owner;
 }
 
@@ -217,7 +241,11 @@ function runCleanups(owner: OwnerNode): void {
       cleanups[i]();
     } catch (error) {
       // 捕获单个清理函数的异常，发出错误事件并记录日志，避免中断其余清理流程
-      emit('cleanup:error', { owner, error });
+      emit('cleanup:error', {
+        owner: ownerSummary(owner),
+        ownerPath: ownerPath(owner),
+        error: errorSummary(error),
+      });
       console.error('signal cleanup error:', error);
     }
   }
@@ -247,7 +275,7 @@ function disposeOwner(owner: OwnerNode | null | undefined): void {
   detachFromParent(owner);
 
   // 发出所有者已处置的事件通知
-  emit('owner:dispose', { owner });
+  disposeOwnerNode(owner);
 }
 
 /**
@@ -288,7 +316,11 @@ function handleError(error: any, owner: OwnerNode | null = Owner): boolean {
   }
 
   // 若未找到任何错误处理函数，则发出未处理错误事件
-  emit('error:unhandled', { error });
+  emit('error:unhandled', {
+    owner: owner ? ownerSummary(owner) : null,
+    ownerPath: ownerPath(owner),
+    error: errorSummary(error),
+  });
   return false;
 }
 
@@ -311,6 +343,10 @@ function equalsFromOptions<T = any>(options: SignalOptions<T>): Equality<T> {
   return options.equals || Object.is;
 }
 
+function debugName(options?: DebugOptions): string | undefined {
+  return options?.debugName || options?.name;
+}
+
 /**
  * 追踪数据源与当前监听器之间的依赖关系。
  * 如果当前没有活跃的监听器或监听器已被销毁，则直接返回。
@@ -330,6 +366,12 @@ function trackSource(source: ReactiveSource): void {
   if (!source.observers.has(Listener)) {
     source.observers.add(Listener);
     Listener.sources.add(source);
+    updateSource(source);
+    updateComputation(Listener);
+    emit('dependency:add', {
+      source: sourceSummary(source),
+      computation: computationSummary(Listener),
+    });
   }
 }
 
@@ -349,6 +391,13 @@ function notifySource(source: ReactiveSource): void {
   const observers = Array.from(source.observers);
   // 遍历所有观察者并标记为过时状态
   for (let i = 0; i < observers.length; i++) {
+    markComputationTrigger(observers[i], {
+      sourceId: source.sourceId,
+      sourceType: source.sourceType,
+      name: source.name,
+      key: source.key,
+      storeId: source.storeId,
+    });
     markStale(observers[i]);
   }
 }
@@ -519,8 +568,14 @@ function flushTransitions(): void {
 function cleanupSources(computation: ComputationNode): void {
   computation.sources.forEach((source) => {
     source.observers?.delete(computation);
+    updateSource(source);
+    emit('dependency:remove', {
+      source: sourceSummary(source),
+      computation: computationSummary(computation),
+    });
   });
   computation.sources.clear();
+  updateComputation(computation);
 }
 
 /**
@@ -543,9 +598,13 @@ function createComputation(
   const owner = Owner;
   const computation: ComputationNode = {
     id: ++computationId,
+    ownerId: nextOwnerId(),
     type: options.type || 'effect',
+    name: options.name,
+    sourceType: options.type === 'memo' ? 'memo' : undefined,
     fn,
     owner,
+    parent: owner,
     owned: [],
     cleanups: [],
     sources: new Set<ReactiveSource>(),
@@ -566,8 +625,12 @@ function createComputation(
 
   if (owner && !owner.disposed) {
     owner.owned.push(computation);
+    updateOwner(owner);
   }
 
+  registerOwner(computation);
+  registerComputation(computation);
+  if (computation.type === 'memo') registerSource(computation);
   return computation;
 }
 
@@ -597,7 +660,8 @@ function disposeComputation(computation: any): void {
   runCleanups(computation);
   computation.observers?.clear();
   detachFromParent(computation);
-  emit('computation:dispose', { computation });
+  if (computation.sourceId) disposeSource(computation);
+  disposeComputationNode(computation);
 }
 
 /**
@@ -629,11 +693,19 @@ function runComputation(computation: ComputationNode): any {
     computation.value = next;
     computation.initialized = true;
     computation.state = CLEAN;
-    emit(`${computation.type}:run`, { computation });
+    updateComputation(computation);
+    emit('computation:run', {
+      computation: computationSummary(computation),
+      ownerPath: ownerPath(computation),
+    });
     return next;
   } catch (error) {
     computation.state = CLEAN;
-    emit(`${computation.type}:error`, { computation, error });
+    emit('computation:error', {
+      computation: computationSummary(computation),
+      ownerPath: ownerPath(computation),
+      error: errorSummary(error),
+    });
     if (!handleError(error, computation)) throw error;
     return computation.value;
   } finally {
@@ -703,9 +775,13 @@ export function createSignal<T = any>(
 ): SignalTuple<T> {
   let value = initial;
   const signal: ReactiveSource = {
+    sourceType: 'signal',
+    name: debugName(options),
+    ownerId: Owner?.ownerId ?? null,
     observers: new Set<ComputationNode>(),
     equals: equalsFromOptions(options),
   };
+  registerSource(signal);
 
   function read(): T {
     trackSource(signal);
@@ -719,15 +795,31 @@ export function createSignal<T = any>(
 
     const previous = value;
     value = nextValue;
-    emit('signal:update', { previous, next: nextValue });
+    updateSource(signal);
+    emit('source:update', {
+      source: sourceSummary(signal),
+      previous,
+      next: nextValue,
+    });
     notifySource(signal);
     return value;
   }
 
   (read as Accessor<T>).peek = () => value;
   (read as Accessor<T>).toJSON = () => value;
+  (read as any).__source = signal;
 
   return [read as Accessor<T>, write];
+}
+
+export function setAccessorDevtoolsInfo(
+  accessor: unknown,
+  info: Partial<ReactiveSource>
+): void {
+  const source = (accessor as { __source?: ReactiveSource })?.__source;
+  if (!source) return;
+  Object.assign(source, info);
+  updateSource(source);
 }
 
 /**
@@ -748,6 +840,7 @@ export function createEffect(
   const computation = createComputation(fn, {
     type: 'effect',
     priority: options.priority || 0,
+    name: debugName(options),
   });
 
   if (options.defer) {
@@ -814,6 +907,7 @@ export function createMemo<T = any>(
     type: 'memo',
     value: initial,
     equals: equalsFromOptions(options),
+    name: debugName(options),
   });
 
   if (!options.defer) runMemo(computation);
@@ -870,25 +964,28 @@ export function createWatch(
   let previous: any;
   let initialized: boolean = false;
 
-  return createEffect(() => {
-    const values = sources.map((item) => access(item));
-    const next = sources.length === 1 ? values[0] : values;
+  return createEffect(
+    () => {
+      const values = sources.map((item) => access(item));
+      const next = sources.length === 1 ? values[0] : values;
 
-    if (!initialized) {
-      initialized = true;
-      if (options.defer) {
+      if (!initialized) {
+        initialized = true;
+        if (options.defer) {
+          previous = next;
+          return;
+        }
+
+        untrack(() => fn(next, previous));
         previous = next;
         return;
       }
 
       untrack(() => fn(next, previous));
       previous = next;
-      return;
-    }
-
-    untrack(() => fn(next, previous));
-    previous = next;
-  });
+    },
+    { ...options, debugName: debugName(options) || 'watch' }
+  );
 }
 
 /**
@@ -1027,13 +1124,14 @@ export function onMount(fn: () => void): void {
  * @returns {Object} 包含 result、dispose 和 run 的作用域对象。
  */
 export function createScope<T = any>(
-  fn?: () => T
+  fn?: () => T,
+  options: DebugOptions = {}
 ): {
   result: T | undefined;
   dispose: () => void;
   run: <R = any>(fn: () => R) => R | undefined;
 } {
-  const scope = createOwner(Owner, 'scope');
+  const scope = createOwner(Owner, 'scope', debugName(options));
   const result = runWithOwner(scope, () => fn?.());
 
   return {
@@ -1056,9 +1154,10 @@ export function createScope<T = any>(
  * @returns {*} fn 的返回值；如果返回 undefined，则返回默认作用域控制对象。
  */
 export function createRoot<T = any>(
-  fn: (dispose: () => void) => T
+  fn: (dispose: () => void) => T,
+  options: DebugOptions = {}
 ): T extends void ? RootController : T {
-  const root = createOwner(Owner, 'root');
+  const root = createOwner(Owner, 'root', debugName(options));
   const dispose = () => disposeOwner(root);
   const result = runWithOwner(root, () => fn?.(dispose));
   const value =
@@ -1090,7 +1189,11 @@ export function createErrorBoundary(
     const boundary = createOwner(parent, 'error-boundary');
     boundary.errorHandler = (caught) => {
       setError(caught);
-      emit('error-boundary:catch', { error: caught });
+      emit('error-boundary:catch', {
+        owner: ownerSummary(boundary),
+        ownerPath: ownerPath(boundary),
+        error: errorSummary(caught),
+      });
     };
 
     scope = {
@@ -1136,7 +1239,7 @@ export function catchError<T = any>(
   try {
     return fn();
   } catch (error) {
-    emit('catch-error', { error });
+    emit('catch-error', { error: errorSummary(error) });
     return typeof fallback === 'function'
       ? (fallback as (error: any) => T)(error)
       : fallback;

@@ -2,6 +2,7 @@ export type {
   Accessor,
   Component,
   Computation,
+  DebugOptions,
   DeepReadonly,
   DisposableAccessor,
   EffectOptions,
@@ -22,6 +23,14 @@ export type {
   Setter,
   ShowProps,
   SignalOptions,
+  SignalDevtoolsEvent,
+  SignalDevtoolsHook,
+  SignalGraphComputationNode,
+  SignalGraphDependency,
+  SignalGraphOwnerNode,
+  SignalGraphSnapshot,
+  SignalGraphSourceNode,
+  SignalGraphTrigger,
   SignalTuple,
   UnwrapStore,
 } from './types/public';
@@ -70,3 +79,8 @@ export { bindList, createCompositeKey, createListKey } from './dom/list';
 export { For, Show } from './dom/control-flow';
 export { createElement, Fragment, h, jsx, jsxDEV, jsxs } from './jsx/runtime';
 export { html } from './jsx/template';
+export {
+  emit,
+  getDevtoolsSnapshot,
+  snapshot as devtoolsSnapshot,
+} from './devtools/hook';

@@ -28,6 +28,13 @@ Types 模块分为 public 类型和 internal 类型。
 - `DeepReadonly<T>`
 - `UnwrapStore<T>`
 - `ElementProps<T>`
+- `DebugOptions`
+- `SignalDevtoolsEvent`
+- `SignalDevtoolsHook`
+- `SignalGraphSnapshot`
+- `SignalGraphSourceNode`
+- `SignalGraphComputationNode`
+- `SignalGraphOwnerNode`
 
 示例：
 

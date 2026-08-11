@@ -29,11 +29,16 @@ export type Renderable =
 
 export type Component<P = Record<string, unknown>> = (props: P) => Renderable;
 
-export interface SignalOptions<T = unknown> {
+export interface DebugOptions {
+  name?: string;
+  debugName?: string;
+}
+
+export interface SignalOptions<T = unknown> extends DebugOptions {
   equals?: false | Equality<T>;
 }
 
-export interface EffectOptions {
+export interface EffectOptions extends DebugOptions {
   defer?: boolean;
   priority?: number;
 }
@@ -79,7 +84,11 @@ export type ResourceFetcher<T = unknown, S = undefined> = (
   context: ResourceFetcherContext<S>
 ) => T | Promise<T>;
 
-export interface ResourceOptions<T = unknown, _S = unknown, E = Error> {
+export interface ResourceOptions<
+  T = unknown,
+  _S = unknown,
+  E = Error,
+> extends DebugOptions {
   initialValue?: T;
   loadingDelay?: number;
   suspense?: boolean;
@@ -95,7 +104,7 @@ export interface ResourceControls<T = unknown, S = unknown, E = Error> {
   refetch: (value?: S) => Promise<T>;
 }
 
-export interface ListOptions<T = unknown, K = unknown> {
+export interface ListOptions<T = unknown, K = unknown> extends DebugOptions {
   key?: (item: T, index: number) => K;
   fallback?: Renderable;
 }
@@ -148,4 +157,69 @@ export interface ElementProps<T extends Element = Element> {
     | Record<string, MaybeAccessor<unknown>>;
   [key: `on${string}`]: ((event: Event) => void) | undefined;
   [name: string]: unknown;
+}
+
+export interface SignalDevtoolsEvent<T extends string = string> {
+  type: T;
+  timestamp: number;
+  payload: Record<string, unknown>;
+}
+
+export interface SignalDevtoolsHook {
+  enabled?: boolean;
+  emit?: (event: SignalDevtoolsEvent) => void;
+  snapshot?: () => SignalGraphSnapshot;
+}
+
+export interface SignalGraphSourceNode {
+  id: number;
+  type: 'signal' | 'memo' | 'store-key';
+  name?: string;
+  ownerId?: number | null;
+  storeId?: number;
+  key?: string;
+  observers: number[];
+  disposed?: boolean;
+}
+
+export interface SignalGraphComputationNode {
+  id: number;
+  type: string;
+  name?: string;
+  ownerId?: number | null;
+  sources: number[];
+  observers: number[];
+  disposed: boolean;
+  lastTrigger?: SignalGraphTrigger;
+}
+
+export interface SignalGraphOwnerNode {
+  id: number;
+  type: string;
+  name?: string;
+  parentId?: number | null;
+  ownedIds: number[];
+  disposed: boolean;
+  path: string;
+}
+
+export interface SignalGraphDependency {
+  sourceId: number;
+  computationId: number;
+}
+
+export interface SignalGraphTrigger {
+  sourceId?: number;
+  sourceType?: string;
+  name?: string;
+  key?: string;
+  storeId?: number;
+}
+
+export interface SignalGraphSnapshot {
+  version: number;
+  sources: SignalGraphSourceNode[];
+  computations: SignalGraphComputationNode[];
+  owners: SignalGraphOwnerNode[];
+  dependencies: SignalGraphDependency[];
 }

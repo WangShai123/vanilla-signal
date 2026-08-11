@@ -10,17 +10,21 @@ import {
   createResource,
   createRoot,
   createSignal,
+  getDevtoolsSnapshot,
   createWatch,
   h,
   jsx,
   snapshot,
   unwrap,
   type Accessor,
+  type DebugOptions,
   type ForProps,
   type MemoAccessor,
   type ResourceControls,
   type ResourceState,
   type RootController,
+  type SignalDevtoolsEvent,
+  type SignalGraphSnapshot,
   type UnwrapStore,
 } from '../../src/index';
 
@@ -188,5 +192,33 @@ describe('public TypeScript contract', () => {
 
     const templated = jsx`<span>typed</span>`;
     expectTypeOf(templated).toEqualTypeOf<Node | Node[]>();
+  });
+
+  it('types devtools protocol and debug options', () => {
+    if (skipRuntimeTypeAssertions()) return;
+
+    const options: DebugOptions = { debugName: 'counter' };
+    createSignal(0, options);
+    createRoot(
+      () => {
+        createWatch(
+          () => 1,
+          (next) => {
+            expectTypeOf(next).toEqualTypeOf<number>();
+          },
+          { name: 'watcher' }
+        );
+      },
+      { debugName: 'root' }
+    );
+
+    const event: SignalDevtoolsEvent<'source:update'> = {
+      type: 'source:update',
+      timestamp: Date.now(),
+      payload: {},
+    };
+
+    expectTypeOf(event.type).toEqualTypeOf<'source:update'>();
+    expectTypeOf(getDevtoolsSnapshot()).toEqualTypeOf<SignalGraphSnapshot>();
   });
 });

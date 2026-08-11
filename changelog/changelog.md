@@ -25,3 +25,11 @@
 - refactor: `src/index.ts` 收敛为单入口 re-export。
 - test: 按模块划分的新增单元测试，覆盖 core runtime、store proxy、resource、DOM bindings、keyed list、JSX/template、devtools hook。
 - test: 新增 jsdom 最小测试声明，支持 DOM/JSX 测试在当前 TS 配置下通过。
+
+## 1.1.7
+
+- feat: 新增稳定 Devtools 事件协议、`getDevtoolsSnapshot` / `devtoolsSnapshot` 响应式图快照。
+- feat: `createSignal`、effect/memo/watch、root/scope、resource、store、bindList 支持 `debugName` / `name`。
+- feat: 记录 source update、dependency add/remove、computation run/dispose/error、store/resource/list 等关键调试事件。
+- fix: 错误事件携带 owner path 和 computation 摘要，便于定位业务回调来源。
+- test: 补充 devtools 协议、graph snapshot、store/resource/list 事件和错误 owner path 回归测试。

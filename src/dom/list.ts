@@ -7,6 +7,7 @@ import {
   onCleanup,
   runWithOwner,
 } from '../core/runtime';
+import { emit } from '../devtools/hook';
 import type {
   Accessor,
   ListOptions,
@@ -105,6 +106,7 @@ export function bindList<T = any>(
   options: ListOptions<T> = {}
 ): () => void {
   const keyFn = options.key || defaultListKey;
+  const listName = options.debugName || options.name;
   const listOwner = getOwner();
   let records: ListRecord<T>[] = [];
   let fallbackCleanup: (() => void) | null = null;
@@ -125,6 +127,8 @@ export function bindList<T = any>(
     const old = new Map<any, ListRecord<T>>();
     const next: ListRecord<T>[] = [];
     const used = new Set<any>();
+    const added: string[] = [];
+    const reused: string[] = [];
 
     records.forEach((record) => {
       old.set(record.key, record);
@@ -141,6 +145,7 @@ export function bindList<T = any>(
 
       let record = old.get(key);
       if (record) {
+        reused.push(String(key));
         record.setIndex(index);
         if (!Object.is(record.item, item)) {
           record.item = item;
@@ -148,6 +153,7 @@ export function bindList<T = any>(
         }
         old.delete(key);
       } else {
+        added.push(String(key));
         const [itemAccessor, setItem] = createSignal(item);
         const [indexAccessor, setIndex] = createSignal(index);
         let nodes: Node[] = [];
@@ -175,10 +181,19 @@ export function bindList<T = any>(
       next.push(record);
     });
 
+    const removed = Array.from(old.keys()).map((key) => String(key));
     old.forEach((record) => record.dispose());
     placeRecords(parent, next, anchor);
 
     if (next.length === 0) showFallback(parent);
+    emit('list:update', {
+      name: listName,
+      length: next.length,
+      keys: next.map((record) => String(record.key)),
+      added,
+      reused,
+      removed,
+    });
     records = next;
   });
 
