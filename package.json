@@ -1,6 +1,6 @@
 {
   "name": "vanilla-signal",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "private": false,
   "description": "Signal runtime: A simple and efficient vanilla javascript library.",
   "keywords": [
@@ -25,8 +25,7 @@
     "url": "git+https://github.com/WangShai123/vanilla-signal.git"
   },
   "files": [
-    "dist",
-    "src"
+    "dist"
   ],
   "type": "module",
   "main": "./dist/index.js",

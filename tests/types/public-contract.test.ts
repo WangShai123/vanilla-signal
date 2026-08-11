@@ -1,0 +1,192 @@
+import { describe, expectTypeOf, it } from 'vitest';
+
+import {
+  For,
+  Show,
+  bindList,
+  createDeepStore,
+  createMemo,
+  createReadonly,
+  createResource,
+  createRoot,
+  createSignal,
+  createWatch,
+  h,
+  jsx,
+  snapshot,
+  unwrap,
+  type Accessor,
+  type ForProps,
+  type MemoAccessor,
+  type ResourceControls,
+  type ResourceState,
+  type RootController,
+  type UnwrapStore,
+} from '../../src/index';
+
+function skipRuntimeTypeAssertions(): boolean {
+  return true;
+}
+
+interface User {
+  id: string;
+  name: string;
+  profile: {
+    city: string;
+  };
+}
+
+describe('public TypeScript contract', () => {
+  it('keeps signal and memo accessors precise', () => {
+    if (skipRuntimeTypeAssertions()) return;
+
+    const [count, setCount] = createSignal(0);
+    expectTypeOf(count).toEqualTypeOf<Accessor<number>>();
+    expectTypeOf(count()).toEqualTypeOf<number>();
+    expectTypeOf(setCount((value) => value + 1)).toEqualTypeOf<number>();
+
+    // @ts-expect-error setter must receive number or number updater
+    setCount('1');
+
+    const doubled = createMemo((previous: number | undefined) => {
+      expectTypeOf(previous).toEqualTypeOf<number | undefined>();
+      return count() * 2;
+    }, 0);
+    expectTypeOf(doubled).toEqualTypeOf<MemoAccessor<number>>();
+    doubled.dispose();
+  });
+
+  it('types createRoot return paths', () => {
+    if (skipRuntimeTypeAssertions()) return;
+
+    const controller = createRoot(() => {
+      // no explicit return should expose the default root controller
+    });
+    expectTypeOf(controller).toEqualTypeOf<RootController>();
+    expectTypeOf(controller.run(() => 1)).toEqualTypeOf<number | undefined>();
+
+    const result = createRoot(() => 'ready');
+    expectTypeOf(result).toEqualTypeOf<string>();
+  });
+
+  it('types createWatch single and tuple sources', () => {
+    if (skipRuntimeTypeAssertions()) return;
+
+    const [id] = createSignal('user-1');
+    const [page] = createSignal(1);
+
+    createWatch(id, (next, previous) => {
+      expectTypeOf(next).toEqualTypeOf<string>();
+      expectTypeOf(previous).toEqualTypeOf<string | undefined>();
+    });
+
+    createWatch([id, page] as const, (next, previous) => {
+      expectTypeOf(next).toEqualTypeOf<readonly [string, number]>();
+      expectTypeOf(previous).toEqualTypeOf<
+        readonly [string, number] | undefined
+      >();
+    });
+  });
+
+  it('types resource state and controls', () => {
+    if (skipRuntimeTypeAssertions()) return;
+
+    const [id] = createSignal('user-1');
+    const [user, controls] = createResource<User, string>(
+      id,
+      async (currentId, context) => {
+        expectTypeOf(currentId).toEqualTypeOf<string>();
+        expectTypeOf(context.value).toEqualTypeOf<string>();
+        return {
+          id: currentId,
+          name: 'Ada',
+          profile: { city: 'London' },
+        };
+      },
+      { initialValue: undefined }
+    );
+
+    expectTypeOf(user()).toEqualTypeOf<User | undefined>();
+    expectTypeOf(user.latest()).toEqualTypeOf<User | undefined>();
+    expectTypeOf(user.error()).toEqualTypeOf<Error | null>();
+    expectTypeOf(controls).toEqualTypeOf<ResourceControls<User, string>>();
+    expectTypeOf(controls.state).toEqualTypeOf<ResourceState<User, Error>>();
+    expectTypeOf(controls.reload('user-2')).toEqualTypeOf<Promise<User>>();
+
+    // @ts-expect-error reload value follows the source type
+    void controls.reload(2);
+  });
+
+  it('types store readonly and unwrap helpers', () => {
+    if (skipRuntimeTypeAssertions()) return;
+
+    const state = createDeepStore<User>({
+      id: 'user-1',
+      name: 'Ada',
+      profile: { city: 'London' },
+    });
+    const readonlyState = createReadonly(state);
+
+    expectTypeOf(readonlyState.profile.city).toEqualTypeOf<string>();
+    // @ts-expect-error readonly store is deeply readonly
+    readonlyState.profile.city = 'Paris';
+
+    expectTypeOf(snapshot(readonlyState)).toEqualTypeOf<UnwrapStore<User>>();
+    expectTypeOf(unwrap(readonlyState)).toEqualTypeOf<UnwrapStore<User>>();
+  });
+
+  it('types list helpers and control-flow components', () => {
+    if (skipRuntimeTypeAssertions()) return;
+
+    const users = createDeepStore<User[]>([
+      { id: '1', name: 'Ada', profile: { city: 'London' } },
+    ]);
+    const anchor = document.createComment('list');
+    const props: ForProps<User> = {
+      each: users,
+      key: (user) => user.id,
+      children: (user, index) => {
+        expectTypeOf(user).toEqualTypeOf<Accessor<User>>();
+        expectTypeOf(index()).toEqualTypeOf<number>();
+        return h('span', null, user().name);
+      },
+    };
+
+    bindList(
+      anchor,
+      users,
+      (user, index, userAccessor) => {
+        expectTypeOf(user).toEqualTypeOf<User>();
+        expectTypeOf(index()).toEqualTypeOf<number>();
+        expectTypeOf(userAccessor()).toEqualTypeOf<User>();
+        return h('span', null, user.name);
+      },
+      { key: (user) => user.id }
+    );
+
+    expectTypeOf(For(props)).toEqualTypeOf<DocumentFragment>();
+    expectTypeOf(
+      Show({
+        when: users[0],
+        children: (user) => h('strong', null, user.name),
+        fallback: 'empty',
+      })()
+    ).toMatchTypeOf<unknown>();
+  });
+
+  it('types JSX runtime element creation', () => {
+    if (skipRuntimeTypeAssertions()) return;
+
+    const button = h('button', {
+      disabled: false,
+      onClick: () => undefined,
+    });
+    expectTypeOf(button).toEqualTypeOf<HTMLButtonElement>();
+
+    const svg = jsx('svg', { viewBox: '0 0 10 10' });
+    expectTypeOf(svg).toEqualTypeOf<SVGSVGElement>();
+
+    const templated = jsx`<span>typed</span>`;
+    expectTypeOf(templated).toEqualTypeOf<Node | Node[]>();
+  });
+});

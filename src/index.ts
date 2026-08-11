@@ -9,29 +9,63 @@
  * - DOM helpers plus JSX factory/runtime exports for transformed JSX.
  * ====================================================== */
 
+import type {
+  Accessor,
+  AccessorValues,
+  Component,
+  Computation,
+  DeepReadonly,
+  EffectOptions,
+  ElementProps,
+  Equality,
+  ForProps,
+  ListOptions,
+  MaybeAccessor,
+  MemoAccessor,
+  MemoOptions,
+  Renderable,
+  ResourceAccessor,
+  ResourceControls,
+  ResourceFetcher,
+  ResourceOptions,
+  ResourceState,
+  RootController,
+  Setter,
+  ShowProps,
+  SignalOptions,
+  SignalTuple,
+  UnwrapStore,
+} from './types/public';
+
+export type {
+  Accessor,
+  Component,
+  Computation,
+  DeepReadonly,
+  DisposableAccessor,
+  EffectOptions,
+  ElementProps,
+  Equality,
+  ForProps,
+  ListOptions,
+  MaybeAccessor,
+  MemoAccessor,
+  MemoOptions,
+  Renderable,
+  ResourceAccessor,
+  ResourceControls,
+  ResourceFetcher,
+  ResourceOptions,
+  ResourceState,
+  RootController,
+  Setter,
+  ShowProps,
+  SignalOptions,
+  SignalTuple,
+  UnwrapStore,
+} from './types/public';
+
 type AnyFn = (...args: any[]) => any;
-type Equality<T = any> = (previous: T, next: T) => boolean;
-export type Accessor<T = any> = (() => T) & {
-  peek?: () => T;
-  toJSON?: () => T;
-  dispose?: () => void;
-  loading?: () => boolean;
-  error?: () => any;
-  latest?: () => any;
-};
-export type Setter<T = any> = (next: T | ((previous: T) => T)) => T;
-export type SignalTuple<T = any> = [Accessor<T>, Setter<T>];
-export type MaybeAccessor<T = any> = T | (() => T);
-export interface SignalOptions<T = any> {
-  equals?: false | Equality<T>;
-}
-export interface EffectOptions {
-  defer?: boolean;
-  priority?: number;
-}
-export interface MemoOptions<T = any> extends SignalOptions<T> {
-  defer?: boolean;
-}
 interface DevtoolsHook {
   emit?: (type: string, payload: any) => void;
 }
@@ -46,15 +80,15 @@ interface OwnerNode {
   [key: string]: any;
 }
 interface ReactiveSource {
-  observers?: Set<Computation> | null;
+  observers?: Set<ComputationNode> | null;
   equals?: Equality<any>;
 }
-interface Computation extends OwnerNode {
+interface ComputationNode extends OwnerNode, Computation {
   id: number;
   fn: (value: any) => any;
   owner: OwnerNode | null;
   sources: Set<ReactiveSource>;
-  observers: Set<Computation> | null;
+  observers: Set<ComputationNode> | null;
   queued: boolean;
   running: boolean;
   state: number;
@@ -72,17 +106,6 @@ interface ComputationOptions {
 }
 interface StoreMeta {
   deps: Map<PropertyKey, SignalTuple<number>>;
-}
-interface ResourceAccessor<T = any> extends Accessor<T | undefined> {
-  loading: () => boolean;
-  error: () => any;
-  latest: () => T | undefined;
-}
-interface ResourceControls<T = any> {
-  state: any;
-  mutate: (value: T | ((previous: T | undefined) => T)) => void;
-  reload: (value?: any) => Promise<T>;
-  refetch: (value?: any) => Promise<T>;
 }
 declare global {
   interface Window {
@@ -109,7 +132,7 @@ const RAW = Symbol('signal.raw');
 const IS_STORE = Symbol('signal.store');
 
 // 当前正在执行的监听者（Listener），用于在读取信号时建立依赖关系
-let Listener: Computation | null = null;
+let Listener: ComputationNode | null = null;
 // 当前所有者的上下文（Owner），用于管理副作用、清理函数和错误边界的作用域
 let Owner: OwnerNode | null = null;
 // 批量更新的嵌套深度，大于 0 时表示处于批量更新模式中，暂停立即刷新效应
@@ -126,9 +149,9 @@ let transitionFlushPending: boolean = false;
 let computationId: number = 0;
 
 // 待执行的普通副作用（Effect）队列，存储需要立即或高优先级更新的计算节点
-const EFFECT_QUEUE = new Set<Computation>();
+const EFFECT_QUEUE = new Set<ComputationNode>();
 // 待执行的过渡（Transition）副作用队列，存储低优先级、可延迟更新的计算节点
-const TRANSITION_QUEUE = new Set<Computation>();
+const TRANSITION_QUEUE = new Set<ComputationNode>();
 // 一个已解析的 Promise 实例，用于在不支持 queueMicrotask 的环境中模拟微任务调度
 const resolvedPromise = Promise.resolve();
 
@@ -454,7 +477,7 @@ function notifySource(source: ReactiveSource): void {
  * @param {Object} node - 需要被标记的节点对象。如果节点为空或已销毁，则直接返回。
  * @returns {void}
  */
-function markStale(node: Computation | null | undefined): void {
+function markStale(node: ComputationNode | null | undefined): void {
   // 如果节点不存在或已被销毁，则提前退出
   if (!node || node.disposed) return;
 
@@ -481,7 +504,7 @@ function markStale(node: Computation | null | undefined): void {
  * @param {Object} node - 需要重新执行的计算节点。
  * @returns {void}
  */
-function scheduleComputation(node: Computation | null | undefined): void {
+function scheduleComputation(node: ComputationNode | null | undefined): void {
   if (!node || node.disposed || node.queued) return;
 
   node.queued = true;
@@ -541,7 +564,7 @@ function scheduleTransitionFlush(): void {
  * @param {Set<Object>} queue - 待处理的计算节点集合。
  * @returns {Object[]} 排序后的计算节点数组。
  */
-function drainQueue(queue: Set<Computation>): Computation[] {
+function drainQueue(queue: Set<ComputationNode>): ComputationNode[] {
   const computations = Array.from(queue);
   queue.clear();
   computations.sort((a, b) => b.priority - a.priority || a.id - b.id);
@@ -611,7 +634,7 @@ function flushTransitions(): void {
  * @param {Object} computation - 需要清理依赖的计算节点。
  * @returns {void}
  */
-function cleanupSources(computation: Computation): void {
+function cleanupSources(computation: ComputationNode): void {
   computation.sources.forEach((source) => {
     source.observers?.delete(computation);
   });
@@ -634,9 +657,9 @@ function cleanupSources(computation: Computation): void {
 function createComputation(
   fn: (value: any) => any,
   options: ComputationOptions = {}
-): Computation {
+): ComputationNode {
   const owner = Owner;
-  const computation: Computation = {
+  const computation: ComputationNode = {
     id: ++computationId,
     type: options.type || 'effect',
     fn,
@@ -644,7 +667,7 @@ function createComputation(
     owned: [],
     cleanups: [],
     sources: new Set<ReactiveSource>(),
-    observers: options.type === 'memo' ? new Set<Computation>() : null,
+    observers: options.type === 'memo' ? new Set<ComputationNode>() : null,
     disposed: false,
     queued: false,
     running: false,
@@ -704,7 +727,7 @@ function disposeComputation(computation: any): void {
  * @param {Object} computation - 要运行的计算节点。
  * @returns {*} 计算函数返回的新值。
  */
-function runComputation(computation: Computation): any {
+function runComputation(computation: ComputationNode): any {
   if (computation.disposed) return computation.value;
   if (computation.running) {
     throw new Error('Circular dependency detected in reactive computation');
@@ -762,7 +785,7 @@ function disposeOwnedAndCleanups(owner: OwnerNode): void {
  * @param {Object} computation - effect 计算节点。
  * @returns {void}
  */
-function runEffect(computation: Computation): void {
+function runEffect(computation: ComputationNode): void {
   runComputation(computation);
 }
 
@@ -774,7 +797,7 @@ function runEffect(computation: Computation): void {
  * @param {Object} computation - memo 计算节点。
  * @returns {*} memo 的当前缓存值。
  */
-function runMemo(computation: Computation): any {
+function runMemo(computation: ComputationNode): any {
   if (computation.state === CLEAN) return computation.value;
   const previous = computation.value;
   const hadValue = computation.initialized;
@@ -798,7 +821,7 @@ export function createSignal<T = any>(
 ): SignalTuple<T> {
   let value = initial;
   const signal: ReactiveSource = {
-    observers: new Set<Computation>(),
+    observers: new Set<ComputationNode>(),
     equals: equalsFromOptions(options),
   };
 
@@ -880,11 +903,20 @@ export function createComputed(
  * @param {Object} [options={}] - memo 配置。
  * @returns {Function} memo 读取函数。
  */
+export function createMemo<T>(
+  fn: (previous?: T) => T,
+  options?: MemoOptions<T>
+): MemoAccessor<T>;
+export function createMemo<T>(
+  fn: (previous?: T) => T,
+  initial: T,
+  options?: MemoOptions<T>
+): MemoAccessor<T>;
 export function createMemo<T = any>(
   fn: (previous?: T) => T,
-  initial?: any,
-  options: any = {}
-): Accessor<T> {
+  initial?: T | MemoOptions<T>,
+  options: MemoOptions<T> = {}
+): MemoAccessor<T> {
   if (
     initial &&
     typeof initial === 'object' &&
@@ -892,7 +924,7 @@ export function createMemo<T = any>(
     (Object.prototype.hasOwnProperty.call(initial, 'equals') ||
       Object.prototype.hasOwnProperty.call(initial, 'defer'))
   ) {
-    options = initial;
+    options = initial as MemoOptions<T>;
     initial = undefined;
   }
 
@@ -910,10 +942,10 @@ export function createMemo<T = any>(
     return computation.value;
   }
 
-  (read as Accessor<T>).peek = () => computation.value;
-  (read as Accessor<T>).dispose = () => disposeComputation(computation);
+  (read as MemoAccessor<T>).peek = () => computation.value;
+  (read as MemoAccessor<T>).dispose = () => disposeComputation(computation);
 
-  return read as Accessor<T>;
+  return read as MemoAccessor<T>;
 }
 
 /**
@@ -928,14 +960,32 @@ export function createMemo<T = any>(
  * @returns {Object} 底层 effect 计算节点。
  */
 export function createWatch<T>(
-  source: MaybeAccessor<T> | Array<MaybeAccessor<T>>,
-  fn: (next: T | T[], previous: T | T[] | undefined) => void,
+  source: Accessor<T>,
+  fn: (next: T, previous: T | undefined) => void,
+  options?: EffectOptions
+): Computation;
+export function createWatch<T extends readonly Accessor<any>[]>(
+  source: readonly [...T],
+  fn: (
+    next: AccessorValues<T>,
+    previous: AccessorValues<T> | undefined
+  ) => void,
+  options?: EffectOptions
+): Computation;
+export function createWatch<T>(
+  source: MaybeAccessor<T>,
+  fn: (next: T, previous: T | undefined) => void,
+  options?: EffectOptions
+): Computation;
+export function createWatch(
+  source: any,
+  fn: (next: any, previous: any) => void,
   options: EffectOptions = {}
 ): Computation {
-  const sources: Array<MaybeAccessor<T>> = Array.isArray(source)
-    ? source
+  const sources: MaybeAccessor<unknown>[] = Array.isArray(source)
+    ? [...source]
     : [source];
-  let previous: T | T[] | undefined;
+  let previous: any;
   let initialized: boolean = false;
 
   return createEffect(() => {
@@ -1123,13 +1173,17 @@ export function createScope<T = any>(
  * @param {Function} fn - 根作用域回调，接收 dispose 函数。
  * @returns {*} fn 的返回值；如果返回 undefined，则返回默认作用域控制对象。
  */
-export function createRoot<T = any>(fn: (dispose: () => void) => T): any {
+export function createRoot<T = any>(
+  fn: (dispose: () => void) => T
+): T extends void ? RootController : T {
   const root = createOwner(Owner, 'root');
   const dispose = () => disposeOwner(root);
   const result = runWithOwner(root, () => fn?.(dispose));
-  return result === undefined
-    ? { dispose, run: (cb: () => any) => runWithOwner(root, cb) }
-    : result;
+  const value =
+    result === undefined
+      ? { dispose, run: (cb: () => any) => runWithOwner(root, cb) }
+      : result;
+  return value as T extends void ? RootController : T;
 }
 
 /* ======================
@@ -1305,16 +1359,16 @@ function unwrapShallow<T = any>(value: T): any {
 export function unwrap<T = any>(
   value: T,
   seen: WeakMap<object, any> = new WeakMap()
-): any {
+): UnwrapStore<T> {
   const raw = unwrapShallow(value);
-  if (!isObject(raw)) return raw;
-  if (seen.has(raw)) return seen.get(raw);
+  if (!isObject(raw)) return raw as UnwrapStore<T>;
+  if (seen.has(raw)) return seen.get(raw) as UnwrapStore<T>;
 
   if (Array.isArray(raw)) {
     const output: any[] = [];
     seen.set(raw, output);
     for (let i = 0; i < raw.length; i++) output[i] = unwrap(raw[i], seen);
-    return output;
+    return output as UnwrapStore<T>;
   }
 
   const output: Record<string, any> = {};
@@ -1322,7 +1376,7 @@ export function unwrap<T = any>(
   Object.keys(raw).forEach((key) => {
     output[key] = unwrap((raw as Record<string, any>)[key], seen);
   });
-  return output;
+  return output as UnwrapStore<T>;
 }
 
 /**
@@ -1331,7 +1385,7 @@ export function unwrap<T = any>(
  * @param {*} value - store、数组或普通值。
  * @returns {*} 解包后的快照。
  */
-export function snapshot<T = any>(value: T): any {
+export function snapshot<T = any>(value: T): UnwrapStore<T> {
   return unwrap(value);
 }
 
@@ -1625,8 +1679,8 @@ export function createDeepStore<T extends object = Record<string, any>>(
  */
 export function createReadonly<T extends object = Record<string, any>>(
   target: T = {} as T
-): Readonly<T> {
-  return createProxy(target, true, true) as Readonly<T>;
+): DeepReadonly<T> {
+  return createProxy(target, true, true) as DeepReadonly<T>;
 }
 
 /**
@@ -1647,11 +1701,20 @@ export function produce<T>(store: T, recipe: (store: T) => void): T {
  * Resource & Suspense
  * ====================== */
 
+export function createResource<T, E = Error>(
+  fetcher: ResourceFetcher<T, undefined>,
+  options?: ResourceOptions<T, undefined, E>
+): [ResourceAccessor<T, E>, ResourceControls<T, undefined, E>];
+export function createResource<T, S, E = Error>(
+  source: MaybeAccessor<S>,
+  fetcher: ResourceFetcher<T, S>,
+  options?: ResourceOptions<T, S, E>
+): [ResourceAccessor<T, E>, ResourceControls<T, S, E>];
 export function createResource<T = any>(
   source: any,
   fetcher?: any,
   options?: any
-): [ResourceAccessor<T>, ResourceControls<T>] {
+): [ResourceAccessor<T, any>, ResourceControls<T, any, any>] {
   if (typeof fetcher !== 'function') {
     options = fetcher || {};
     fetcher = source;
@@ -1660,7 +1723,7 @@ export function createResource<T = any>(
     options = options || {};
   }
 
-  const state = createDeepStore({
+  const state = createDeepStore<ResourceState<T, any>>({
     data: options.initialValue,
     latest: options.initialValue,
     loading: false,
@@ -2148,13 +2211,13 @@ function defaultListKey(item: any, index: number): any {
   return index;
 }
 
-interface ListRecord {
+interface ListRecord<T = any> {
   key: any;
-  item: any;
+  item: T;
   nodes: Node[];
   dispose: () => void;
   setIndex: Setter<number>;
-  setItem: Setter<any>;
+  setItem: Setter<T>;
 }
 
 function isPlacedBefore(nodes: readonly Node[], cursor: Node): boolean {
@@ -2181,6 +2244,7 @@ function placeRecords(
 
   for (let index = next.length - 1; index >= 0; index -= 1) {
     const record = next[index];
+    if (!record) continue;
     placeRecord(parent, record, cursor);
     cursor = record.nodes[0] || cursor;
   }
@@ -2197,19 +2261,29 @@ function placeRecords(
  * @param {Object} [options={}] - 列表配置。
  * @returns {Function} 清理函数。
  */
-export function bindList(
+export function bindList<T>(
   anchor: Node,
-  listSignal: MaybeAccessor<any[]>,
+  listSignal: MaybeAccessor<readonly T[]>,
   renderItem: (
-    item: any,
+    item: T,
     index: Accessor<number>,
-    itemAccessor: Accessor<any>
-  ) => any,
-  options: any = {}
+    itemAccessor: Accessor<T>
+  ) => Renderable,
+  options?: ListOptions<T>
+): () => void;
+export function bindList<T = any>(
+  anchor: Node,
+  listSignal: MaybeAccessor<readonly T[]>,
+  renderItem: (
+    item: T,
+    index: Accessor<number>,
+    itemAccessor: Accessor<T>
+  ) => Renderable,
+  options: ListOptions<T> = {}
 ): () => void {
   const keyFn = options.key || defaultListKey;
   const listOwner = Owner;
-  let records: ListRecord[] = [];
+  let records: ListRecord<T>[] = [];
   let fallbackCleanup: (() => void) | null = null;
 
   function clearFallback() {
@@ -2225,8 +2299,8 @@ export function bindList(
   const effect = createEffect(() => {
     const parent = anchor.parentNode as Node;
     const list = access(listSignal) || [];
-    const old = new Map<any, ListRecord>();
-    const next: ListRecord[] = [];
+    const old = new Map<any, ListRecord<T>>();
+    const next: ListRecord<T>[] = [];
     const used = new Set<any>();
 
     records.forEach((record) => {
@@ -2254,15 +2328,16 @@ export function bindList(
         const [itemAccessor, setItem] = createSignal(item);
         const [indexAccessor, setIndex] = createSignal(index);
         let nodes: Node[] = [];
-        const dispose = runWithOwner(listOwner, () =>
-          createRoot((rootDispose) => {
-            nodes = normalizeNodes(
-              renderItem(item, indexAccessor, itemAccessor)
-            );
-            onCleanup(() => removeNodes(nodes));
-            return rootDispose;
-          })
-        );
+        const dispose =
+          runWithOwner(listOwner, () =>
+            createRoot((rootDispose) => {
+              nodes = normalizeNodes(
+                renderItem(item, indexAccessor, itemAccessor)
+              );
+              onCleanup(() => removeNodes(nodes));
+              return rootDispose;
+            })
+          ) || (() => undefined);
 
         record = {
           key,
@@ -2547,6 +2622,21 @@ function normalizeChildren(props: any, children: any[]): any {
  * @param {...*} children - 子节点。
  * @returns {*} 组件结果或 DOM 元素。
  */
+export function h<P extends object>(
+  type: Component<P>,
+  props?: P | null,
+  ...children: Renderable[]
+): Renderable;
+export function h<K extends keyof HTMLElementTagNameMap>(
+  type: K,
+  props?: ElementProps<HTMLElementTagNameMap[K]> | null,
+  ...children: Renderable[]
+): HTMLElementTagNameMap[K];
+export function h<K extends keyof SVGElementTagNameMap>(
+  type: K,
+  props?: ElementProps<SVGElementTagNameMap[K]> | null,
+  ...children: Renderable[]
+): SVGElementTagNameMap[K];
 export function h(
   type: string | ((props: any) => any),
   props?: any,
@@ -2645,7 +2735,7 @@ function parseTemplateValue(value: any): Node | Node[] {
  * @param {string} markup - HTML 字符串。
  * @returns {Node|Node[]} 单个节点或节点数组。
  */
-export function html(markup: any): Node | Node[] {
+export function html(markup: string): Node | Node[] {
   const template = document.createElement('template');
   template.innerHTML = String(markup || '').trim();
   return template.content.childNodes.length === 1
@@ -2723,6 +2813,25 @@ function templateToNodes(
  * @param {*} key - JSX key。
  * @returns {*} 渲染结果。
  */
+export function jsx(
+  type: TemplateStringsArray,
+  ...values: any[]
+): Node | Node[];
+export function jsx<P extends object>(
+  type: Component<P>,
+  props?: P | null,
+  key?: any
+): Renderable;
+export function jsx<K extends keyof HTMLElementTagNameMap>(
+  type: K,
+  props?: ElementProps<HTMLElementTagNameMap[K]> | null,
+  key?: any
+): HTMLElementTagNameMap[K];
+export function jsx<K extends keyof SVGElementTagNameMap>(
+  type: K,
+  props?: ElementProps<SVGElementTagNameMap[K]> | null,
+  key?: any
+): SVGElementTagNameMap[K];
 export function jsx(type: any, props?: any, key?: any): any {
   if (isTemplateStrings(type)) {
     return templateToNodes(type, Array.prototype.slice.call(arguments, 1));
@@ -2749,16 +2858,12 @@ export const jsxDEV = jsx;
  * @param {Object} props - Show 参数。
  * @returns {Function} 可渲染访问器。
  */
-export function Show(props: {
-  when: MaybeAccessor<any>;
-  children?: any;
-  fallback?: any;
-}): Accessor<any> {
+export function Show<T = any>(props: ShowProps<T>): Accessor<Renderable> {
   return () => {
     const when = access(props.when);
     if (when) {
       return typeof props.children === 'function'
-        ? props.children(when)
+        ? props.children(when as NonNullable<T>)
         : props.children;
     }
     return access(props.fallback);
@@ -2773,12 +2878,7 @@ export function Show(props: {
  * @param {Object} props - For 参数。
  * @returns {DocumentFragment} 包含列表锚点的片段。
  */
-export function For(props: {
-  each: MaybeAccessor<any[]>;
-  children?: any;
-  key?: (item: any, index: number) => any;
-  fallback?: any;
-}): DocumentFragment {
+export function For<T = any, K = any>(props: ForProps<T, K>): DocumentFragment {
   const fragment = document.createDocumentFragment();
   const start = document.createComment('for-start');
   const end = document.createComment('for-end');

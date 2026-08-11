@@ -1,26 +1,100 @@
-//#region src/index.d.ts
-type Equality<T = any> = (previous: T, next: T) => boolean;
-type Accessor<T = any> = (() => T) & {
+//#region src/types/public.d.ts
+type Equality<T = unknown> = (previous: T, next: T) => boolean;
+interface Disposable {
+  dispose: () => void;
+}
+type Accessor<T = unknown> = (() => T) & {
   peek?: () => T;
   toJSON?: () => T;
-  dispose?: () => void;
-  loading?: () => boolean;
-  error?: () => any;
-  latest?: () => any;
 };
-type Setter<T = any> = (next: T | ((previous: T) => T)) => T;
-type SignalTuple<T = any> = [Accessor<T>, Setter<T>];
-type MaybeAccessor<T = any> = T | (() => T);
-interface SignalOptions<T = any> {
+type DisposableAccessor<T = unknown> = Accessor<T> & Disposable;
+type MemoAccessor<T = unknown> = DisposableAccessor<T>;
+type Setter<T = unknown> = (next: T | ((previous: T) => T)) => T;
+type SignalTuple<T = unknown> = [Accessor<T>, Setter<T>];
+type MaybeAccessor<T = unknown> = T | (() => T);
+type Renderable = Node | string | number | boolean | null | undefined | readonly Renderable[] | (() => Renderable);
+type Component<P = Record<string, unknown>> = (props: P) => Renderable;
+interface SignalOptions<T = unknown> {
   equals?: false | Equality<T>;
 }
 interface EffectOptions {
   defer?: boolean;
   priority?: number;
 }
-interface MemoOptions<T = any> extends SignalOptions<T> {
+interface MemoOptions<T = unknown> extends SignalOptions<T> {
   defer?: boolean;
 }
+interface Computation extends Disposable {
+  id: number;
+  type: string;
+  disposed: boolean;
+}
+interface RootController extends Disposable {
+  run: <T = unknown>(fn: () => T) => T | undefined;
+}
+interface ResourceState<T = unknown, E = Error> {
+  data: T | undefined;
+  latest: T | undefined;
+  loading: boolean;
+  error: E | null;
+  isStale: boolean;
+}
+interface ResourceAccessor<T = unknown, E = Error> extends Accessor<T | undefined> {
+  loading: () => boolean;
+  error: () => E | null;
+  latest: () => T | undefined;
+}
+interface ResourceFetcherContext<S = unknown> {
+  value: S;
+  refetching: boolean;
+  signal?: AbortSignal;
+}
+type ResourceFetcher<T = unknown, S = undefined> = (value: S, context: ResourceFetcherContext<S>) => T | Promise<T>;
+interface ResourceOptions<T = unknown, _S = unknown, E = Error> {
+  initialValue?: T;
+  loadingDelay?: number;
+  suspense?: boolean;
+  throwErrors?: boolean;
+  source?: MaybeAccessor<_S>;
+  onError?: (error: E) => void;
+}
+interface ResourceControls<T = unknown, S = unknown, E = Error> {
+  state: ResourceState<T, E>;
+  mutate: (value: T | ((previous: T | undefined) => T)) => void;
+  reload: (value?: S) => Promise<T>;
+  refetch: (value?: S) => Promise<T>;
+}
+interface ListOptions<T = unknown, K = unknown> {
+  key?: (item: T, index: number) => K;
+  fallback?: Renderable;
+}
+interface ForProps<T = unknown, K = unknown> extends ListOptions<T, K> {
+  each: MaybeAccessor<readonly T[]>;
+  children?: Renderable | ((item: Accessor<T>, index: Accessor<number>) => Renderable);
+}
+interface ShowProps<T = unknown> {
+  when: MaybeAccessor<T>;
+  children?: Renderable | ((value: NonNullable<T>) => Renderable);
+  fallback?: Renderable;
+}
+type DeepReadonly<T> = T extends ((...args: any[]) => unknown) ? T : T extends readonly (infer Item)[] ? ReadonlyArray<DeepReadonly<Item>> : T extends object ? { readonly [Key in keyof T]: DeepReadonly<T[Key]>; } : T;
+type UnwrapStore<T> = T extends ((...args: any[]) => unknown) ? T : T extends readonly (infer Item)[] ? UnwrapStore<Item>[] : T extends object ? { -readonly [Key in keyof T]: UnwrapStore<T[Key]>; } : T;
+type AccessorValue<T> = T extends (() => infer Value) ? Value : T;
+type AccessorValues<T extends readonly unknown[]> = T extends readonly [] ? readonly [] : T extends readonly [infer First, ...infer Rest] ? readonly [AccessorValue<First>, ...AccessorValues<Rest>] : readonly AccessorValue<T[number]>[];
+interface ElementProps<T extends Element = Element> {
+  children?: Renderable;
+  class?: MaybeAccessor<string | null | undefined>;
+  className?: MaybeAccessor<string | null | undefined>;
+  classList?: Record<string, MaybeAccessor<boolean>>;
+  ref?: ((element: T) => void) | {
+    current?: T | null;
+  };
+  style?: string | Partial<CSSStyleDeclaration> | Record<string, MaybeAccessor<unknown>>;
+  [key: `on${string}`]: ((event: Event) => void) | undefined;
+  [name: string]: unknown;
+}
+//#endregion
+//#region src/index.d.ts
 interface DevtoolsHook {
   emit?: (type: string, payload: any) => void;
 }
@@ -33,36 +107,6 @@ interface OwnerNode {
   disposed: boolean;
   errorHandler: ((error: any) => void) | null;
   [key: string]: any;
-}
-interface ReactiveSource {
-  observers?: Set<Computation> | null;
-  equals?: Equality<any>;
-}
-interface Computation extends OwnerNode {
-  id: number;
-  fn: (value: any) => any;
-  owner: OwnerNode | null;
-  sources: Set<ReactiveSource>;
-  observers: Set<Computation> | null;
-  queued: boolean;
-  running: boolean;
-  state: number;
-  initialized: boolean;
-  value: any;
-  priority: number;
-  equals: Equality<any>;
-  dispose: () => void;
-}
-interface ResourceAccessor<T = any> extends Accessor<T | undefined> {
-  loading: () => boolean;
-  error: () => any;
-  latest: () => T | undefined;
-}
-interface ResourceControls<T = any> {
-  state: any;
-  mutate: (value: T | ((previous: T | undefined) => T)) => void;
-  reload: (value?: any) => Promise<T>;
-  refetch: (value?: any) => Promise<T>;
 }
 declare global {
   interface Window {
@@ -115,7 +159,8 @@ declare function createComputed(fn: (value?: any) => any, options?: EffectOption
  * @param {Object} [options={}] - memo 配置。
  * @returns {Function} memo 读取函数。
  */
-declare function createMemo<T = any>(fn: (previous?: T) => T, initial?: any, options?: any): Accessor<T>;
+declare function createMemo<T>(fn: (previous?: T) => T, options?: MemoOptions<T>): MemoAccessor<T>;
+declare function createMemo<T>(fn: (previous?: T) => T, initial: T, options?: MemoOptions<T>): MemoAccessor<T>;
 /**
  * 监听一个或多个数据源，并在源值变化时调用回调。
  *
@@ -127,7 +172,9 @@ declare function createMemo<T = any>(fn: (previous?: T) => T, initial?: any, opt
  * @param {boolean} [options.defer=false] - 是否跳过首次回调。
  * @returns {Object} 底层 effect 计算节点。
  */
-declare function createWatch<T>(source: MaybeAccessor<T> | Array<MaybeAccessor<T>>, fn: (next: T | T[], previous: T | T[] | undefined) => void, options?: EffectOptions): Computation;
+declare function createWatch<T>(source: Accessor<T>, fn: (next: T, previous: T | undefined) => void, options?: EffectOptions): Computation;
+declare function createWatch<T extends readonly Accessor<any>[]>(source: readonly [...T], fn: (next: AccessorValues<T>, previous: AccessorValues<T> | undefined) => void, options?: EffectOptions): Computation;
+declare function createWatch<T>(source: MaybeAccessor<T>, fn: (next: T, previous: T | undefined) => void, options?: EffectOptions): Computation;
 /**
  * 创建选择器函数，用于快速判断某个 key 是否等于当前选中值。
  *
@@ -214,7 +261,7 @@ declare function createScope<T = any>(fn?: () => T): {
  * @param {Function} fn - 根作用域回调，接收 dispose 函数。
  * @returns {*} fn 的返回值；如果返回 undefined，则返回默认作用域控制对象。
  */
-declare function createRoot<T = any>(fn: (dispose: () => void) => T): any;
+declare function createRoot<T = any>(fn: (dispose: () => void) => T): T extends void ? RootController : T;
 declare function createErrorBoundary(fn: () => void, fallback?: any): {
   error: Accessor<any>;
   fallback: any;
@@ -241,14 +288,14 @@ declare function catchError<T = any>(fn: () => T, fallback: T | ((error: any) =>
  * @param {WeakMap} [seen=new WeakMap()] - 循环引用缓存。
  * @returns {*} 解包后的普通值。
  */
-declare function unwrap<T = any>(value: T, seen?: WeakMap<object, any>): any;
+declare function unwrap<T = any>(value: T, seen?: WeakMap<object, any>): UnwrapStore<T>;
 /**
  * 创建 store 当前状态的普通对象快照。
  *
  * @param {*} value - store、数组或普通值。
  * @returns {*} 解包后的快照。
  */
-declare function snapshot<T = any>(value: T): any;
+declare function snapshot<T = any>(value: T): UnwrapStore<T>;
 /**
  * 创建浅层响应式 store。
  *
@@ -275,7 +322,7 @@ declare function createDeepStore<T extends object = Record<string, any>>(target?
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 只读 store proxy。
  */
-declare function createReadonly<T extends object = Record<string, any>>(target?: T): Readonly<T>;
+declare function createReadonly<T extends object = Record<string, any>>(target?: T): DeepReadonly<T>;
 /**
  * 在 batch 中对 store 执行可变更新。
  *
@@ -286,7 +333,8 @@ declare function createReadonly<T extends object = Record<string, any>>(target?:
  * @returns {*} 原 store。
  */
 declare function produce<T>(store: T, recipe: (store: T) => void): T;
-declare function createResource<T = any>(source: any, fetcher?: any, options?: any): [ResourceAccessor<T>, ResourceControls<T>];
+declare function createResource<T, E = Error>(fetcher: ResourceFetcher<T, undefined>, options?: ResourceOptions<T, undefined, E>): [ResourceAccessor<T, E>, ResourceControls<T, undefined, E>];
+declare function createResource<T, S, E = Error>(source: MaybeAccessor<S>, fetcher: ResourceFetcher<T, S>, options?: ResourceOptions<T, S, E>): [ResourceAccessor<T, E>, ResourceControls<T, S, E>];
 /**
  * 创建简单的 suspense memo。
  *
@@ -390,7 +438,7 @@ declare function bindIf(anchor: Node, condition: MaybeAccessor<any>, factory: ()
  * @param {Object} [options={}] - 列表配置。
  * @returns {Function} 清理函数。
  */
-declare function bindList(anchor: Node, listSignal: MaybeAccessor<any[]>, renderItem: (item: any, index: Accessor<number>, itemAccessor: Accessor<any>) => any, options?: any): () => void;
+declare function bindList<T>(anchor: Node, listSignal: MaybeAccessor<readonly T[]>, renderItem: (item: T, index: Accessor<number>, itemAccessor: Accessor<T>) => Renderable, options?: ListOptions<T>): () => void;
 /**
  * 创建基于单个属性的列表 key 函数。
  *
@@ -417,7 +465,9 @@ declare function createCompositeKey(...properties: string[]): (item: any) => str
  * @param {...*} children - 子节点。
  * @returns {*} 组件结果或 DOM 元素。
  */
-declare function h(type: string | ((props: any) => any), props?: any, ...children: any[]): any;
+declare function h<P extends object>(type: Component<P>, props?: P | null, ...children: Renderable[]): Renderable;
+declare function h<K extends keyof HTMLElementTagNameMap>(type: K, props?: ElementProps<HTMLElementTagNameMap[K]> | null, ...children: Renderable[]): HTMLElementTagNameMap[K];
+declare function h<K extends keyof SVGElementTagNameMap>(type: K, props?: ElementProps<SVGElementTagNameMap[K]> | null, ...children: Renderable[]): SVGElementTagNameMap[K];
 /**
  * JSX classic runtime 使用的 createElement 别名。
  */
@@ -437,7 +487,7 @@ declare function Fragment(props?: {
  * @param {string} markup - HTML 字符串。
  * @returns {Node|Node[]} 单个节点或节点数组。
  */
-declare function html(markup: any): Node | Node[];
+declare function html(markup: string): Node | Node[];
 /**
  * JSX automatic runtime 入口。
  *
@@ -448,7 +498,10 @@ declare function html(markup: any): Node | Node[];
  * @param {*} key - JSX key。
  * @returns {*} 渲染结果。
  */
-declare function jsx(type: any, props?: any, key?: any): any;
+declare function jsx(type: TemplateStringsArray, ...values: any[]): Node | Node[];
+declare function jsx<P extends object>(type: Component<P>, props?: P | null, key?: any): Renderable;
+declare function jsx<K extends keyof HTMLElementTagNameMap>(type: K, props?: ElementProps<HTMLElementTagNameMap[K]> | null, key?: any): HTMLElementTagNameMap[K];
+declare function jsx<K extends keyof SVGElementTagNameMap>(type: K, props?: ElementProps<SVGElementTagNameMap[K]> | null, key?: any): SVGElementTagNameMap[K];
 /**
  * JSX automatic runtime 的多 children 入口。
  */
@@ -465,11 +518,7 @@ declare const jsxDEV: typeof jsx;
  * @param {Object} props - Show 参数。
  * @returns {Function} 可渲染访问器。
  */
-declare function Show(props: {
-  when: MaybeAccessor<any>;
-  children?: any;
-  fallback?: any;
-}): Accessor<any>;
+declare function Show<T = any>(props: ShowProps<T>): Accessor<Renderable>;
 /**
  * 列表渲染组件。
  *
@@ -478,11 +527,6 @@ declare function Show(props: {
  * @param {Object} props - For 参数。
  * @returns {DocumentFragment} 包含列表锚点的片段。
  */
-declare function For(props: {
-  each: MaybeAccessor<any[]>;
-  children?: any;
-  key?: (item: any, index: number) => any;
-  fallback?: any;
-}): DocumentFragment;
+declare function For<T = any, K = any>(props: ForProps<T, K>): DocumentFragment;
 //#endregion
-export { Accessor, EffectOptions, For, Fragment, MaybeAccessor, MemoOptions, Setter, Show, SignalOptions, SignalTuple, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createWatch, flushSync, getOwner, h, html, insert, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, render, snapshot, startTransition, untrack, unwrap };
+export { type Accessor, type Component, type Computation, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, For, type ForProps, Fragment, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, Show, type ShowProps, type SignalOptions, type SignalTuple, type UnwrapStore, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createWatch, flushSync, getOwner, h, html, insert, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, render, snapshot, startTransition, untrack, unwrap };
