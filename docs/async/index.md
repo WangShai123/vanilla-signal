@@ -36,6 +36,8 @@ const [user] = createResource(id, async (currentId) => {
 });
 ```
 
+`source` 可以是 `false`、`0`、`''` 这类合法值；只有 `undefined` 表示没有 source。source 变化触发的自动加载会把错误写入 `state.error`，不会产生未处理的 Promise rejection。手动调用 `reload()` / `refetch()` 时，返回的 Promise 仍会把当前请求错误 reject 给调用方。
+
 ## Resource 状态
 
 - `data`：当前数据。
@@ -43,6 +45,13 @@ const [user] = createResource(id, async (currentId) => {
 - `loading`：是否加载中。
 - `error`：当前错误。
 - `isStale`：已有数据是否处于刷新中。
+
+## 异步边界
+
+- 新请求会 abort 上一个仍在进行中的请求。
+- 过时请求的成功或失败结果会被忽略，不会覆盖当前数据和错误状态。
+- owner dispose 时会 abort 当前请求、清理 loading timer，并结束 loading/stale 状态。
+- `throwErrors: true` 只影响读取 resource 时是否抛出 `state.error`。
 
 ## createSuspense
 
@@ -55,4 +64,4 @@ const content = createSuspense(
 );
 ```
 
-当前实现是轻量 runtime helper，不等同完整框架级 Suspense boundary。
+当前实现是轻量 runtime helper：它会在 Promise settle 后触发重新计算，但不会暂停 DOM 渲染树，也不提供框架级 Suspense boundary、错误边界或并发协调能力。

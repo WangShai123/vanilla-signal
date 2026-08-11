@@ -47,3 +47,11 @@
 - fix: 开发环境下 `onCleanup` / `onMount` 无 active owner 时输出可读 warning，并保持生产行为不变。
 - docs: 新增 Solid-like but not Solid 语义边界文档，明确 effect、computed、root、cleanup、mount、error boundary、transition 与 Solid 的差异。
 - test: 补充 cleanup LIFO、effect 重跑清理、嵌套 owner dispose、onMount dispose 跳过、无 owner warning、error boundary、transition 边界测试。
+
+## 1.1.10
+
+- fix: `createResource` 支持 `false`、`0`、`''` 等 falsey source，只有 `undefined` 表示无 source。
+- fix: source 自动加载失败写入 `state.error` 并吞掉内部 rejection，手动 `reload/refetch` 继续向调用方 reject。
+- fix: 忽略过时请求的非 abort 错误，owner dispose 时自动 abort 当前请求、清理 loading timer 和 stale 状态。
+- docs: 明确 `createSuspense` 是轻量 pending helper，不是框架级 Suspense boundary。
+- test: 补充 falsey source、自动加载错误、手动 reload reject、stale error、dispose abort 和 resource controls/state 类型测试。

@@ -107,6 +107,7 @@ describe('public TypeScript contract', () => {
       async (currentId, context) => {
         expectTypeOf(currentId).toEqualTypeOf<string>();
         expectTypeOf(context.value).toEqualTypeOf<string>();
+        expectTypeOf(context.signal).toEqualTypeOf<AbortSignal | undefined>();
         return {
           id: currentId,
           name: 'Ada',
@@ -121,10 +122,19 @@ describe('public TypeScript contract', () => {
     expectTypeOf(user.error()).toEqualTypeOf<Error | null>();
     expectTypeOf(controls).toEqualTypeOf<ResourceControls<User, string>>();
     expectTypeOf(controls.state).toEqualTypeOf<ResourceState<User, Error>>();
+    expectTypeOf(controls.state.data).toEqualTypeOf<User | undefined>();
+    expectTypeOf(controls.state.loading).toEqualTypeOf<boolean>();
+    expectTypeOf(controls.state.error).toEqualTypeOf<Error | null>();
     expectTypeOf(controls.reload('user-2')).toEqualTypeOf<Promise<User>>();
+    expectTypeOf(controls.refetch('user-3')).toEqualTypeOf<Promise<User>>();
 
     // @ts-expect-error reload value follows the source type
     void controls.reload(2);
+
+    createResource(false, async (enabled) => {
+      expectTypeOf(enabled).toEqualTypeOf<boolean>();
+      return enabled;
+    });
   });
 
   it('types store readonly and unwrap helpers', () => {

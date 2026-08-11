@@ -1,4 +1,4 @@
-import { access, createEffect } from '../core/runtime';
+import { access, createEffect, onCleanup } from '../core/runtime';
 import { emit, errorSummary } from '../devtools/hook';
 import { createDeepStore } from '../store/proxy';
 import type {
@@ -31,6 +31,7 @@ export function createResource<T = any>(
   } else {
     options = options || {};
   }
+  const hasSource = source !== undefined;
   const resourceName = options.debugName || options.name;
 
   const state = createDeepStore<ResourceState<T, any>>({
@@ -45,6 +46,7 @@ export function createResource<T = any>(
   let pending: Promise<any> | null = null;
   let loadingTimer: ReturnType<typeof setTimeout> | null = null;
   let controller: AbortController | null = null;
+  let disposed = false;
 
   const hasData = () => state.data !== undefined;
 
@@ -71,6 +73,21 @@ export function createResource<T = any>(
     }
   }
 
+  function abortCurrent(requestId: number): void {
+    if (!controller) return;
+    controller.abort();
+    controller = null;
+    emit('resource:abort', { name: resourceName, requestId });
+  }
+
+  function getSourceValue(value: any): any {
+    return value === undefined && hasSource ? access(source) : value;
+  }
+
+  function autoLoad(value: any): void {
+    void load(value, false).catch(() => undefined);
+  }
+
   /**
    * 加载数据，处理请求状态、竞态条件及错误处理。
    *
@@ -79,15 +96,14 @@ export function createResource<T = any>(
    * @returns {Promise} 返回一个 Promise，解析后得到获取的数据。
    */
   function load(value: any, refetching = false): Promise<T> {
+    if (disposed) return Promise.resolve(state.data as T);
+
     // 生成唯一请求ID以处理竞态条件，并获取配置的加载延迟时间
     const id = ++requestId;
     const delay = options.loadingDelay || 0;
 
     //  abort 前一个未完成的请求，并创建新的 AbortController
-    if (controller) {
-      controller.abort();
-      emit('resource:abort', { name: resourceName, requestId: id - 1 });
-    }
+    abortCurrent(id - 1);
     controller =
       typeof AbortController !== 'undefined' ? new AbortController() : null;
 
@@ -102,22 +118,28 @@ export function createResource<T = any>(
       refetching,
     });
 
-    // 执行数据获取逻辑，处理成功响应与异常情况
-    pending = Promise.resolve(
-      fetcher(value, {
+    let result: T | Promise<T>;
+    try {
+      result = fetcher(value, {
         value,
         refetching,
         signal: controller?.signal,
-      })
-    )
+      });
+    } catch (error) {
+      result = Promise.reject(error);
+    }
+
+    // 执行数据获取逻辑，处理成功响应与异常情况
+    pending = Promise.resolve(result)
       .then((data: T) => {
         // 忽略过时请求的响应，更新最新数据并重置加载状态
-        if (id !== requestId) return state.data;
+        if (disposed || id !== requestId) return state.data;
         clearLoadingTimer();
         state.data = data;
         state.latest = data;
         state.loading = false;
         state.isStale = false;
+        controller = null;
         emit('resource:success', {
           name: resourceName,
           requestId: id,
@@ -127,12 +149,13 @@ export function createResource<T = any>(
       })
       .catch((error: any) => {
         // 处理请求中止或失败的情况，仅对当前有效请求更新错误状态
-        if (id !== requestId && error?.name === 'AbortError') return state.data;
+        if (disposed || id !== requestId) return state.data;
         if (id === requestId) {
           clearLoadingTimer();
           state.error = error;
           state.loading = false;
           state.isStale = false;
+          controller = null;
         }
         emit('resource:error', {
           name: resourceName,
@@ -145,16 +168,21 @@ export function createResource<T = any>(
     return pending;
   }
 
-  if (source) {
+  onCleanup(() => {
+    disposed = true;
+    requestId++;
+    clearLoadingTimer();
+    abortCurrent(requestId - 1);
+    state.loading = false;
+    state.isStale = false;
+  });
+
+  if (hasSource) {
     createEffect(() => {
-      // load(access(source), false);
-      // void 显式忽略 Promise，表明不需要等待或处理返回值
-      void load(access(source), false);
+      autoLoad(access(source));
     });
   } else {
-    // load(undefined, false);
-    // void 显式忽略初始加载的 Promise
-    void load(undefined, false);
+    autoLoad(undefined);
   }
 
   /**
@@ -195,16 +223,10 @@ export function createResource<T = any>(
         emit('resource:mutate', { name: resourceName });
       },
       reload(value?: any) {
-        return load(
-          value === undefined && source ? access(source) : value,
-          true
-        );
+        return load(getSourceValue(value), true);
       },
       refetch(value?: any) {
-        return load(
-          value === undefined && source ? access(source) : value,
-          false
-        );
+        return load(getSourceValue(value), false);
       },
     },
   ];
