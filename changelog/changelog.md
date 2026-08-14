@@ -2,7 +2,7 @@
 
 ## 1.1.2
 
-- refactor: JS to TS
+- refactor: 把原生JavaScript 代码转换为 TypeScript 代码，建立初步类型边界。
 
 ## 1.1.3
 
@@ -17,11 +17,11 @@
 
 ## 1.1.5
 
-- feat: typescript 类型补全
+- feat: TypeScript 类型补全，完善类型契约。
 
 ## 1.1.6
 
-- refactor: 源码按功能域拆分为 `core`、`store`、`async`、`dom`、`jsx`、`devtools`、`types`，建立内部类型边界
+- refactor: 源码按功能域拆分为 `core`、`store`、`async`、`dom`、`jsx`、`devtools`、`types`，建立内部类型边界。
 - refactor: `src/index.ts` 收敛为单入口 re-export。
 - test: 按模块划分的新增单元测试，覆盖 core runtime、store proxy、resource、DOM bindings、keyed list、JSX/template、devtools hook。
 - test: 新增 jsdom 最小测试声明，支持 DOM/JSX 测试在当前 TS 配置下通过。
@@ -81,3 +81,8 @@
 - feat: 新增 `createDebounced`、`createThrottled` 轻量调度工具。
 - docs: 新增 Utils 文档，补充 API 速查、架构和测试矩阵说明。
 - test: 补充 debounce/throttle 运行时、类型契约和 package 主入口导出测试。
+
+## 1.1.15
+
+- chore: 构建目标 ES 2022
+- docs: 新增 `docs/en/` 目录，对 `docs/zh/` 进行英文翻译。
