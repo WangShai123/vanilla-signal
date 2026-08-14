@@ -1,11 +1,5 @@
 # API 速查
 
-所有 API 从包入口导入。
-
-```js
-import { createSignal, createEffect } from 'vanilla-signal';
-```
-
 ## Core
 
 | API                       | 用途                         |

@@ -1,8 +1,18 @@
-# Signal
+# vanilla-signal
 
-`Signal` 是细粒度响应式运行时，设计目标是接近 SolidJS 的心智模型，同时保持“无依赖、无构建也能直接在浏览器中使用”。它适合用原生 JS 编写中小型 UI、表单、列表、库存表、弹窗内容、异步数据区块等交互。
+> SolidJS 风格的响应式核心，但剥离了框架的编译器和完整的 UI 层，使其更轻量、更易嵌入到任何 JavaScript 项目中。
+
+`vanilla-signal` 是细粒度响应式运行时，将基于信号的响应式设计带到了无框架、无依赖、无构建的原生 `JavaScript` 世界。
+
+如果你正在寻找一个轻量、专注、无依赖的响应式方案来增强原生 JS 应用，可以考虑使用 `vanilla-signal`。
 
 - [English](./README.md)
+
+## 适用场景
+
+- 在一个已有的、使用传统 JavaScript 或 jQuery 构建的大型应用中，逐步引入响应式能力来升级某个复杂的交互模块。
+- 希望在不引入完整前端框架的情况下，获得框架级的响应式开发体验。
+- 开发一个需要高度自定义、不依赖特定框架生态的 UI 组件库或工具。
 
 ## 设计目标
 
@@ -37,10 +47,6 @@ script:
 
 `vanilla-signal` 是 npm/CDN 包名；`vanillaSignal` 只是在 UMD 产物中暴露的浏览器全局变量。
 
-## 使用文档
-
-- [文档](./docs/README.md)
-
 ## 基本概念
 
 ### Accessor
@@ -72,6 +78,12 @@ dispose();
 
 ### 推荐组织方式
 
+倡导结构化开发方式，将业务逻辑与视图渲染解耦，易测试、易维护。
+
+- **定义状态**：使用 `createDeepStore` 创建包含业务数据（如列表、筛选条件）的响应式存储。
+- **派生计算**：使用 `createMemo` 创建基于状态派生出的新数据（如筛选后的可见列表），并且自动缓存。
+- **渲染视图**：使用 `render` 函数结合 `jsx` 模板将状态和派生数据绑定到 DOM，其中通过 `For`、`Show` 等控制流组件处理列表和条件。
+
 ```js
 const state = createDeepStore({
   rows: [],
@@ -95,7 +107,7 @@ render(
     })}
   </section>
 `,
-  document.getElementById('app')
+  document.querySelector('#app')
 );
 ```
 
@@ -114,3 +126,7 @@ render(
 | JSX Runtime | `jsx`, `jsxs`, `jsxDEV`, `h`, `createElement`, `Fragment`, `html`                                                                        |
 | 工具        | `createDebounced`, `createThrottled`                                                                                                     |
 | Devtools    | `emit`, `getDevtoolsSnapshot`, `devtoolsSnapshot`                                                                                        |
+
+## 详细文档
+
+- [文档](./docs/README.md)

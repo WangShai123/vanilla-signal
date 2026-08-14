@@ -1,6 +1,6 @@
 # vanillaSignal UI 教程视频脚本
 
-这套脚本面向初级前端程序员，目标不是把 API 背一遍，而是让观众理解：为什么原生 DOM 写复杂交互会累，`vanillaSignal` 如何用 signal、effect、memo、store、JSX 模板把 UI 状态变得更直观。
+这套脚本面向初级用户，目标不是把 API 背一遍，而是让观众理解：为什么原生 DOM 写复杂交互会累，`vanillaSignal` 如何用 signal、effect、memo、store、JSX 模板把 UI 状态变得更直观。
 
 ## 推荐视频结构
 

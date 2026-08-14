@@ -48,7 +48,7 @@ CDN ESM：
         count: ${count}
       </button>
     `,
-    document.getElementById('app')
+    document.querySelector('#app')
   );
 </script>
 ```

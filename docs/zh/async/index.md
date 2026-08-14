@@ -13,7 +13,9 @@ import { createResource } from 'vanilla-signal';
 
 const [user, controls] = createResource(
   () => fetch('/api/user').then((res) => res.json()),
-  { initialValue: null }
+  {
+    initialValue: null,
+  }
 );
 
 user();
@@ -65,3 +67,9 @@ const content = createSuspense(
 ```
 
 当前实现是轻量 runtime helper：它会在 Promise settle 后触发重新计算，但不会暂停 DOM 渲染树，也不提供框架级 Suspense boundary、错误边界或并发协调能力。
+
+## 搭配工具
+
+- [vanilla-signal-query
+  ](https://npmjs.com/package/vanilla-signal-query)：浏览器端 server state 管理。它处理 query 状态、缓存、失效和请求生命周期，不绑定 DOM 渲染，也不规定 UI 组织方式。
+- [vanilla-request](https://npmjs.com/package/vanilla-request)：负责 HTTP 请求本身：准备请求、执行请求、解析响应、运行拦截器、做请求级错误恢复，并返回业务数据。
