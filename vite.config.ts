@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite-plus';
+import type { OxfmtConfig } from 'vite-plus/fmt';
+import fmtConfig from './.oxfmtrc.json' with { type: 'json' };
 
 export default defineConfig({
   pack: {
@@ -9,13 +11,16 @@ export default defineConfig({
     target: 'es2022',
     platform: 'browser',
     minify: true,
+    outputOptions: {
+      comments: { annotation: false },
+    },
     clean: true,
     outExtensions({ format }) {
       return {
         js: format === 'es' ? '.js' : '.js',
       };
     },
-    dts: true,
+    dts: { generator: 'tsrs' },
     exports: false,
   },
 
@@ -30,23 +35,5 @@ export default defineConfig({
     },
   },
 
-  fmt: {
-    ignorePatterns: ['dist/**'],
-    sortPackageJson: true,
-    sortImports: true,
-    sortTailwindcss: true,
-    semi: true,
-    singleQuote: true,
-    tabWidth: 2,
-    useTabs: false,
-    printWidth: 80,
-    trailingComma: 'es5',
-    arrowParens: 'always',
-    bracketSameLine: false,
-    bracketSpacing: true,
-    embeddedLanguageFormatting: 'auto',
-    endOfLine: 'lf',
-    htmlWhitespaceSensitivity: 'css',
-    insertFinalNewline: true,
-  },
+  fmt: fmtConfig as OxfmtConfig,
 });

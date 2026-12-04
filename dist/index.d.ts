@@ -1,4 +1,3 @@
-//#region src/types/public.d.ts
 type Equality<T = unknown> = (previous: T, next: T) => boolean;
 interface Disposable {
   dispose: () => void;
@@ -161,8 +160,6 @@ interface SignalGraphSnapshot {
   owners: SignalGraphOwnerNode[];
   dependencies: SignalGraphDependency[];
 }
-//#endregion
-//#region src/types/internal.d.ts
 interface OwnerNode {
   ownerId: number;
   type: string;
@@ -175,22 +172,20 @@ interface OwnerNode {
   errorHandler: ((error: any) => void) | null;
   [key: string]: any;
 }
-//#endregion
-//#region src/core/runtime.d.ts
 /**
  * 访问给定值，如果该值是访问器函数则执行它，否则直接返回原值。
  *
  * @param {*} value - 需要访问的值，可能是一个普通值或一个无参的访问器函数。
  * @returns {*} 如果 value 是访问器函数，则返回其执行结果；否则返回 value 本身。
  */
-declare function access<T = any>(value: MaybeAccessor<T>): T;
+export declare function access<T = any>(value: MaybeAccessor<T>): T;
 /**
  * 获取当前的 Owner 对象。
  *
  * @returns {Object} 返回全局或模块作用域中的 Owner 变量。
  */
-declare function getOwner(): OwnerNode | null;
-declare function createSignal<T = any>(initial: T, options?: SignalOptions<T>): SignalTuple<T>;
+export declare function getOwner(): OwnerNode | null;
+export declare function createSignal<T = any>(initial: T, options?: SignalOptions<T>): SignalTuple<T>;
 /**
  * 创建一个响应式副作用。
  *
@@ -202,7 +197,7 @@ declare function createSignal<T = any>(initial: T, options?: SignalOptions<T>): 
  * @param {number} [options.priority=0] - 调度优先级。
  * @returns {Object} 可 dispose 的计算节点。
  */
-declare function createEffect(fn: (value?: any) => any, options?: EffectOptions): Computation;
+export declare function createEffect(fn: (value?: any) => any, options?: EffectOptions): Computation;
 /**
  * 创建计算型副作用。
  *
@@ -212,7 +207,7 @@ declare function createEffect(fn: (value?: any) => any, options?: EffectOptions)
  * @param {Object} [options={}] - 计算配置。
  * @returns {Object} 可 dispose 的计算节点。
  */
-declare function createComputed(fn: (value?: any) => any, options?: EffectOptions): Computation;
+export declare function createComputed(fn: (value?: any) => any, options?: EffectOptions): Computation;
 /**
  * 创建带缓存的派生值。
  *
@@ -223,8 +218,8 @@ declare function createComputed(fn: (value?: any) => any, options?: EffectOption
  * @param {Object} [options={}] - memo 配置。
  * @returns {Function} memo 读取函数。
  */
-declare function createMemo<T>(fn: (previous?: T) => T, options?: MemoOptions<T>): MemoAccessor<T>;
-declare function createMemo<T>(fn: (previous?: T) => T, initial: T, options?: MemoOptions<T>): MemoAccessor<T>;
+export declare function createMemo<T>(fn: (previous?: T) => T, options?: MemoOptions<T>): MemoAccessor<T>;
+export declare function createMemo<T>(fn: (previous?: T) => T, initial: T, options?: MemoOptions<T>): MemoAccessor<T>;
 /**
  * 监听一个或多个数据源，并在源值变化时调用回调。
  *
@@ -236,9 +231,9 @@ declare function createMemo<T>(fn: (previous?: T) => T, initial: T, options?: Me
  * @param {boolean} [options.defer=false] - 是否跳过首次回调。
  * @returns {Object} 底层 effect 计算节点。
  */
-declare function createWatch<T>(source: Accessor<T>, fn: (next: T, previous: T | undefined) => void, options?: EffectOptions): Computation;
-declare function createWatch<T extends readonly Accessor<any>[]>(source: readonly [...T], fn: (next: AccessorValues<T>, previous: AccessorValues<T> | undefined) => void, options?: EffectOptions): Computation;
-declare function createWatch<T>(source: MaybeAccessor<T>, fn: (next: T, previous: T | undefined) => void, options?: EffectOptions): Computation;
+export declare function createWatch<T>(source: Accessor<T>, fn: (next: T, previous: T | undefined) => void, options?: EffectOptions): Computation;
+export declare function createWatch<T extends readonly Accessor<any>[]>(source: readonly [...T], fn: (next: AccessorValues<T>, previous: AccessorValues<T> | undefined) => void, options?: EffectOptions): Computation;
+export declare function createWatch<T>(source: MaybeAccessor<T>, fn: (next: T, previous: T | undefined) => void, options?: EffectOptions): Computation;
 /**
  * 创建选择器函数，用于快速判断某个 key 是否等于当前选中值。
  *
@@ -248,7 +243,7 @@ declare function createWatch<T>(source: MaybeAccessor<T>, fn: (next: T, previous
  * @param {Function} [equals=Object.is] - key 比较函数。
  * @returns {Function} 接收 key 并返回是否匹配的函数。
  */
-declare function createSelector<T = any>(source: MaybeAccessor<T>, equals?: (a: any, b: any) => boolean): (key: T) => boolean;
+export declare function createSelector<T = any>(source: MaybeAccessor<T>, equals?: (a: any, b: any) => boolean): (key: T) => boolean;
 /**
  * 批量执行多次状态更新。
  *
@@ -257,7 +252,7 @@ declare function createSelector<T = any>(source: MaybeAccessor<T>, equals?: (a: 
  * @param {Function} fn - 批处理函数。
  * @returns {*} fn 的返回值。
  */
-declare function batch<T = any>(fn: () => T): T;
+export declare function batch<T = any>(fn: () => T): T;
 /**
  * 在不收集依赖的环境中执行函数。
  *
@@ -266,7 +261,7 @@ declare function batch<T = any>(fn: () => T): T;
  * @param {Function} fn - 要执行的函数。
  * @returns {*} fn 的返回值。
  */
-declare function untrack<T = any>(fn: () => T): T;
+export declare function untrack<T = any>(fn: () => T): T;
 /**
  * 同步刷新普通 effect 队列。
  *
@@ -275,7 +270,7 @@ declare function untrack<T = any>(fn: () => T): T;
  * @param {Function} [fn] - 可选的同步更新函数。
  * @returns {*} fn 的返回值。
  */
-declare function flushSync<T = any>(fn?: () => T): T | undefined;
+export declare function flushSync<T = any>(fn?: () => T): T | undefined;
 /**
  * 在 transition 上下文中执行低优先级更新。
  *
@@ -284,8 +279,8 @@ declare function flushSync<T = any>(fn?: () => T): T | undefined;
  * @param {Function} fn - transition 回调。
  * @returns {*} fn 的返回值。
  */
-declare function startTransition<T = any>(fn: () => T): T;
-declare function onCleanup<T extends () => void>(fn: T): T;
+export declare function startTransition<T = any>(fn: () => T): T;
+export declare function onCleanup<T extends () => void>(fn: T): T;
 /**
  * 注册销毁回调。
  *
@@ -294,7 +289,7 @@ declare function onCleanup<T extends () => void>(fn: T): T;
  * @param {Function} fn - 销毁回调。
  * @returns {Function} 原始回调。
  */
-declare function onDispose<T extends () => void>(fn: T): T;
+export declare function onDispose<T extends () => void>(fn: T): T;
 /**
  * 在当前同步执行结束后的微任务中运行挂载回调。
  *
@@ -303,7 +298,7 @@ declare function onDispose<T extends () => void>(fn: T): T;
  * @param {Function} fn - 挂载回调。
  * @returns {void}
  */
-declare function onMount(fn: () => void): void;
+export declare function onMount(fn: () => void): void;
 /**
  * 创建一个可手动 dispose 的响应式作用域。
  *
@@ -312,7 +307,7 @@ declare function onMount(fn: () => void): void;
  * @param {Function} [fn] - 创建作用域后立即执行的函数。
  * @returns {Object} 包含 result、dispose 和 run 的作用域对象。
  */
-declare function createScope<T = any>(fn?: () => T, options?: DebugOptions): {
+export declare function createScope<T = any>(fn?: () => T, options?: DebugOptions): {
   result: T | undefined;
   dispose: () => void;
   run: <R = any>(fn: () => R) => R | undefined;
@@ -325,8 +320,8 @@ declare function createScope<T = any>(fn?: () => T, options?: DebugOptions): {
  * @param {Function} fn - 根作用域回调，接收 dispose 函数。
  * @returns {*} fn 的返回值；如果返回 undefined，则返回默认作用域控制对象。
  */
-declare function createRoot<T = any>(fn: (dispose: () => void) => T, options?: DebugOptions): T extends void ? RootController : T;
-declare function createErrorBoundary(fn: () => void, fallback?: any): {
+export declare function createRoot<T = any>(fn: (dispose: () => void) => T, options?: DebugOptions): T extends void ? RootController : T;
+export declare function createErrorBoundary(fn: () => void, fallback?: any): {
   error: Accessor<any>;
   fallback: any;
   hasError: () => boolean;
@@ -342,13 +337,11 @@ declare function createErrorBoundary(fn: () => void, fallback?: any): {
  * @param {*|Function} fallback - 错误发生时返回的值或错误映射函数。
  * @returns {*} fn 的结果或 fallback 结果。
  */
-declare function catchError<T = any>(fn: () => T, fallback: T | ((error: any) => T)): T;
-//#endregion
-//#region src/store/proxy.d.ts
-declare function isStore(value: unknown): boolean;
-declare function isReadonlyStore(value: unknown): boolean;
-declare function raw<T = any>(value: T, options?: RawOptions): T;
-declare function storeVersion(value: unknown): number;
+export declare function catchError<T = any>(fn: () => T, fallback: T | ((error: any) => T)): T;
+export declare function isStore(value: unknown): boolean;
+export declare function isReadonlyStore(value: unknown): boolean;
+export declare function raw<T = any>(value: T, options?: RawOptions): T;
+export declare function storeVersion(value: unknown): number;
 /**
  * 深度解包 store proxy，生成普通对象或数组快照。
  *
@@ -358,7 +351,7 @@ declare function storeVersion(value: unknown): number;
  * @param {WeakMap} [seen=new WeakMap()] - 循环引用缓存。
  * @returns {*} 解包后的普通值。
  */
-declare function unwrap<T = any>(value: T, seen?: WeakMap<object, any>): UnwrapStore<T>;
+export declare function unwrap<T = any>(value: T, seen?: WeakMap<object, any>): UnwrapStore<T>;
 /**
  * 创建 store 当前状态的普通对象快照。
  *
@@ -374,7 +367,7 @@ declare function snapshot$1<T = any>(value: T): UnwrapStore<T>;
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 响应式 store proxy。
  */
-declare function createStore<T extends object = Record<string, any>>(target?: T, options?: StoreOptions): T;
+export declare function createStore<T extends object = Record<string, any>>(target?: T, options?: StoreOptions): T;
 /**
  * 创建深层响应式 store。
  *
@@ -383,7 +376,7 @@ declare function createStore<T extends object = Record<string, any>>(target?: T,
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 深层响应式 store proxy。
  */
-declare function createDeepStore<T extends object = Record<string, any>>(target?: T, options?: StoreOptions): T;
+export declare function createDeepStore<T extends object = Record<string, any>>(target?: T, options?: StoreOptions): T;
 /**
  * 创建深层只读 store。
  *
@@ -392,7 +385,7 @@ declare function createDeepStore<T extends object = Record<string, any>>(target?
  * @param {Object|Array} [target={}] - 初始对象或数组。
  * @returns {*} 只读 store proxy。
  */
-declare function createReadonly<T extends object = Record<string, any>>(target?: T, options?: StoreOptions): DeepReadonly<T>;
+export declare function createReadonly<T extends object = Record<string, any>>(target?: T, options?: StoreOptions): DeepReadonly<T>;
 /**
  * 在 batch 中对 store 执行可变更新。
  *
@@ -402,13 +395,9 @@ declare function createReadonly<T extends object = Record<string, any>>(target?:
  * @param {Function} recipe - 直接修改 store 的函数。
  * @returns {*} 原 store。
  */
-declare function produce<T>(store: T, recipe: (store: T) => void): T;
-//#endregion
-//#region src/async/resource.d.ts
-declare function createResource<T, E = Error>(fetcher: ResourceFetcher<T, undefined>, options?: ResourceOptions<T, undefined, E>): [ResourceAccessor<T, E>, ResourceControls<T, undefined, E>];
-declare function createResource<T, S, E = Error>(source: MaybeAccessor<S>, fetcher: ResourceFetcher<T, S>, options?: ResourceOptions<T, S, E>): [ResourceAccessor<T, E>, ResourceControls<T, S, E>];
-//#endregion
-//#region src/async/suspense.d.ts
+export declare function produce<T>(store: T, recipe: (store: T) => void): T;
+export declare function createResource<T, E = Error>(fetcher: ResourceFetcher<T, undefined>, options?: ResourceOptions<T, undefined, E>): [ResourceAccessor<T, E>, ResourceControls<T, undefined, E>];
+export declare function createResource<T, S, E = Error>(source: MaybeAccessor<S>, fetcher: ResourceFetcher<T, S>, options?: ResourceOptions<T, S, E>): [ResourceAccessor<T, E>, ResourceControls<T, S, E>];
 /**
  * 创建简单的 suspense memo。
  *
@@ -418,9 +407,7 @@ declare function createResource<T, S, E = Error>(source: MaybeAccessor<S>, fetch
  * @param {*|Function} fallback - pending 时返回的兜底值或访问器。
  * @returns {Function} memo 读取函数。
  */
-declare function createSuspense<T = any>(fn: () => T, fallback: MaybeAccessor<T>): Accessor<T>;
-//#endregion
-//#region src/dom/insert.d.ts
+export declare function createSuspense<T = any>(fn: () => T, fallback: MaybeAccessor<T>): Accessor<T>;
 /**
  * 将可渲染值插入到父节点中。
  *
@@ -431,7 +418,7 @@ declare function createSuspense<T = any>(fn: () => T, fallback: MaybeAccessor<T>
  * @param {Node|null} [marker=null] - 插入位置标记，节点会插入在该标记前。
  * @returns {Function} 清理函数。
  */
-declare function insert(parent: Node, value: any, marker?: Node | null): () => void;
+export declare function insert(parent: Node, value: any, marker?: Node | null): () => void;
 /**
  * 渲染内容到容器中。
  *
@@ -441,9 +428,7 @@ declare function insert(parent: Node, value: any, marker?: Node | null): () => v
  * @param {Element} container - DOM 容器。
  * @returns {Function} root dispose 函数。
  */
-declare function render(value: any, container: Element): any;
-//#endregion
-//#region src/dom/bindings.d.ts
+export declare function render(value: any, container: Element): any;
 /**
  * 将文本节点内容绑定到 signal。
  *
@@ -451,7 +436,7 @@ declare function render(value: any, container: Element): any;
  * @param {*|Function} signal - 文本值或访问器。
  * @returns {Object} effect 计算节点。
  */
-declare function bindText(el: Element, signal: MaybeAccessor<any>): Computation;
+export declare function bindText(el: Element, signal: MaybeAccessor<any>): Computation;
 /**
  * 将元素属性绑定到 signal。
  *
@@ -462,7 +447,7 @@ declare function bindText(el: Element, signal: MaybeAccessor<any>): Computation;
  * @param {*|Function} signal - 属性值或访问器。
  * @returns {Object} effect 计算节点。
  */
-declare function bindAttr(el: Element, name: string, signal: MaybeAccessor<any>): Computation;
+export declare function bindAttr(el: Element, name: string, signal: MaybeAccessor<any>): Computation;
 /**
  * 将元素样式绑定到 signal 或样式对象。
  *
@@ -473,7 +458,7 @@ declare function bindAttr(el: Element, name: string, signal: MaybeAccessor<any>)
  * @param {*|Function} signal - 单个样式值或访问器。
  * @returns {Object} effect 计算节点。
  */
-declare function bindStyle(el: any, name: string | MaybeAccessor<Record<string, any>>, signal?: MaybeAccessor<any>): Computation;
+export declare function bindStyle(el: any, name: string | MaybeAccessor<Record<string, any>>, signal?: MaybeAccessor<any>): Computation;
 /**
  * 根据 signal 切换元素 class。
  *
@@ -482,7 +467,7 @@ declare function bindStyle(el: any, name: string | MaybeAccessor<Record<string, 
  * @param {*|Function} signal - 布尔值或访问器。
  * @returns {Object} effect 计算节点。
  */
-declare function bindClass(el: Element, name: string, signal: MaybeAccessor<any>): Computation;
+export declare function bindClass(el: Element, name: string, signal: MaybeAccessor<any>): Computation;
 /**
  * 根据 signal 控制元素 display。
  *
@@ -493,7 +478,7 @@ declare function bindClass(el: Element, name: string, signal: MaybeAccessor<any>
  * @param {string} [display=''] - 显示时使用的 display 值。
  * @returns {Object} effect 计算节点。
  */
-declare function bindShow(el: HTMLElement | SVGElement, signal: MaybeAccessor<any>, display?: string): Computation;
+export declare function bindShow(el: HTMLElement | SVGElement, signal: MaybeAccessor<any>, display?: string): Computation;
 /**
  * 在锚点附近按条件挂载或销毁一段 DOM。
  *
@@ -504,9 +489,7 @@ declare function bindShow(el: HTMLElement | SVGElement, signal: MaybeAccessor<an
  * @param {Function} factory - 创建块内容的函数。
  * @returns {Function} 清理函数。
  */
-declare function bindIf(anchor: Node, condition: MaybeAccessor<any>, factory: () => any): () => void;
-//#endregion
-//#region src/dom/list.d.ts
+export declare function bindIf(anchor: Node, condition: MaybeAccessor<any>, factory: () => any): () => void;
 /**
  * 将数组列表绑定到 DOM。
  *
@@ -518,14 +501,14 @@ declare function bindIf(anchor: Node, condition: MaybeAccessor<any>, factory: ()
  * @param {Object} [options={}] - 列表配置。
  * @returns {Function} 清理函数。
  */
-declare function bindList<T>(anchor: Node, listSignal: MaybeAccessor<readonly T[]>, renderItem: (item: T, index: Accessor<number>, itemAccessor: Accessor<T>) => Renderable, options?: ListOptions<T>): () => void;
+export declare function bindList<T>(anchor: Node, listSignal: MaybeAccessor<readonly T[]>, renderItem: (item: T, index: Accessor<number>, itemAccessor: Accessor<T>) => Renderable, options?: ListOptions<T>): () => void;
 /**
  * 创建基于单个属性的列表 key 函数。
  *
  * @param {string} property - 用作 key 的属性名。
  * @returns {Function} key 提取函数。
  */
-declare function createListKey(property: string): (item: any) => any;
+export declare function createListKey(property: string): (item: any) => any;
 /**
  * 创建组合属性 key 函数。
  *
@@ -534,9 +517,7 @@ declare function createListKey(property: string): (item: any) => any;
  * @param {...string} properties - 参与组合的属性名。
  * @returns {Function} key 提取函数。
  */
-declare function createCompositeKey(...properties: string[]): (item: any) => string;
-//#endregion
-//#region src/dom/control-flow.d.ts
+export declare function createCompositeKey(...properties: string[]): (item: any) => string;
 /**
  * 条件渲染组件。
  *
@@ -545,7 +526,7 @@ declare function createCompositeKey(...properties: string[]): (item: any) => str
  * @param {Object} props - Show 参数。
  * @returns {Function} 可渲染访问器。
  */
-declare function Show<T = any>(props: ShowProps<T>): Accessor<Renderable>;
+export declare function Show<T = any>(props: ShowProps<T>): Accessor<Renderable>;
 /**
  * 列表渲染组件。
  *
@@ -554,9 +535,7 @@ declare function Show<T = any>(props: ShowProps<T>): Accessor<Renderable>;
  * @param {Object} props - For 参数。
  * @returns {DocumentFragment} 包含列表锚点的片段。
  */
-declare function For<T = any, K = any>(props: ForProps<T, K>): DocumentFragment;
-//#endregion
-//#region src/jsx/runtime.d.ts
+export declare function For<T = any, K = any>(props: ForProps<T, K>): DocumentFragment;
 /**
  * JSX/ hyperscript 工厂函数。
  *
@@ -567,20 +546,20 @@ declare function For<T = any, K = any>(props: ForProps<T, K>): DocumentFragment;
  * @param {...*} children - 子节点。
  * @returns {*} 组件结果或 DOM 元素。
  */
-declare function h<P extends object>(type: Component<P>, props?: P | null, ...children: Renderable[]): Renderable;
-declare function h<K extends keyof HTMLElementTagNameMap>(type: K, props?: ElementProps<HTMLElementTagNameMap[K]> | null, ...children: Renderable[]): HTMLElementTagNameMap[K];
-declare function h<K extends keyof SVGElementTagNameMap>(type: K, props?: ElementProps<SVGElementTagNameMap[K]> | null, ...children: Renderable[]): SVGElementTagNameMap[K];
+export declare function h<P extends object>(type: Component<P>, props?: P | null, ...children: Renderable[]): Renderable;
+export declare function h<K extends keyof HTMLElementTagNameMap>(type: K, props?: ElementProps<HTMLElementTagNameMap[K]> | null, ...children: Renderable[]): HTMLElementTagNameMap[K];
+export declare function h<K extends keyof SVGElementTagNameMap>(type: K, props?: ElementProps<SVGElementTagNameMap[K]> | null, ...children: Renderable[]): SVGElementTagNameMap[K];
 /**
  * JSX classic runtime 使用的 createElement 别名。
  */
-declare const createElement: typeof h;
+export declare const createElement: typeof h;
 /**
  * JSX Fragment 组件。
  *
  * @param {Object} [props={}] - Fragment props。
  * @returns {*} children 或空数组。
  */
-declare function Fragment(props?: {
+export declare function Fragment(props?: {
   children?: any;
 }): any;
 /**
@@ -593,29 +572,25 @@ declare function Fragment(props?: {
  * @param {*} key - JSX key。
  * @returns {*} 渲染结果。
  */
-declare function jsx(type: TemplateStringsArray, ...values: any[]): Node | Node[];
-declare function jsx<P extends object>(type: Component<P>, props?: P | null, key?: any): Renderable;
-declare function jsx<K extends keyof HTMLElementTagNameMap>(type: K, props?: ElementProps<HTMLElementTagNameMap[K]> | null, key?: any): HTMLElementTagNameMap[K];
-declare function jsx<K extends keyof SVGElementTagNameMap>(type: K, props?: ElementProps<SVGElementTagNameMap[K]> | null, key?: any): SVGElementTagNameMap[K];
+export declare function jsx(type: TemplateStringsArray, ...values: any[]): Node | Node[];
+export declare function jsx<P extends object>(type: Component<P>, props?: P | null, key?: any): Renderable;
+export declare function jsx<K extends keyof HTMLElementTagNameMap>(type: K, props?: ElementProps<HTMLElementTagNameMap[K]> | null, key?: any): HTMLElementTagNameMap[K];
+export declare function jsx<K extends keyof SVGElementTagNameMap>(type: K, props?: ElementProps<SVGElementTagNameMap[K]> | null, key?: any): SVGElementTagNameMap[K];
 /**
  * JSX automatic runtime 的多 children 入口。
  */
-declare const jsxs: typeof jsx;
+export declare const jsxs: typeof jsx;
 /**
  * JSX development runtime 入口。
  */
-declare const jsxDEV: typeof jsx;
-//#endregion
-//#region src/jsx/template.d.ts
+export declare const jsxDEV: typeof jsx;
 /**
  * 将 HTML 字符串解析为 DOM 节点。
  *
  * @param {string} markup - HTML 字符串。
  * @returns {Node|Node[]} 单个节点或节点数组。
  */
-declare function html(markup: string): Node | Node[];
-//#endregion
-//#region src/utils/index.d.ts
+export declare function html(markup: string): Node | Node[];
 interface DebouncedOptions<T = unknown> extends SignalOptions<T> {
   initialValue?: T;
 }
@@ -624,17 +599,14 @@ interface ThrottledOptions<T = unknown> extends SignalOptions<T> {
   leading?: boolean;
   trailing?: boolean;
 }
-declare function createDebounced<T>(source: MaybeAccessor<T>, delay?: number, options?: DebouncedOptions<T>): Accessor<T>;
-declare function createThrottled<T>(source: MaybeAccessor<T>, delay?: number, options?: ThrottledOptions<T>): Accessor<T>;
-//#endregion
-//#region src/devtools/hook.d.ts
+export declare function createDebounced<T>(source: MaybeAccessor<T>, delay?: number, options?: DebouncedOptions<T>): Accessor<T>;
+export declare function createThrottled<T>(source: MaybeAccessor<T>, delay?: number, options?: ThrottledOptions<T>): Accessor<T>;
 declare global {
   interface Window {
     __SIGNAL_DEVTOOLS__?: SignalDevtoolsHook;
   }
 }
-declare function emit(type: string | SignalDevtoolsEvent, payload?: Record<string, unknown>): void;
-declare function getDevtoolsSnapshot(): SignalGraphSnapshot;
+export declare function emit(type: string | SignalDevtoolsEvent, payload?: Record<string, unknown>): void;
+export declare function getDevtoolsSnapshot(): SignalGraphSnapshot;
 declare const snapshot: typeof getDevtoolsSnapshot;
-//#endregion
-export { type Accessor, type Component, type Computation, type DebouncedOptions, type DebugOptions, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, For, type ForProps, Fragment, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type RawOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, Show, type ShowProps, type SignalDevtoolsEvent, type SignalDevtoolsHook, type SignalGraphComputationNode, type SignalGraphDependency, type SignalGraphOwnerNode, type SignalGraphSnapshot, type SignalGraphSourceNode, type SignalGraphTrigger, type SignalOptions, type SignalTuple, type StoreOptions, type ThrottledOptions, type UnwrapStore, access, batch, bindAttr, bindClass, bindIf, bindList, bindShow, bindStyle, bindText, catchError, createCompositeKey, createComputed, createDebounced, createDeepStore, createEffect, createElement, createErrorBoundary, createListKey, createMemo, createReadonly, createResource, createRoot, createScope, createSelector, createSignal, createStore, createSuspense, createThrottled, createWatch, snapshot as devtoolsSnapshot, emit, flushSync, getDevtoolsSnapshot, getOwner, h, html, insert, isReadonlyStore, isStore, jsx, jsxDEV, jsxs, onCleanup, onDispose, onMount, produce, raw, render, snapshot$1 as snapshot, startTransition, storeVersion, untrack, unwrap };
+export { type Accessor, type Component, type Computation, type DebouncedOptions, type DebugOptions, type DeepReadonly, type DisposableAccessor, type EffectOptions, type ElementProps, type Equality, type ForProps, type ListOptions, type MaybeAccessor, type MemoAccessor, type MemoOptions, type RawOptions, type Renderable, type ResourceAccessor, type ResourceControls, type ResourceFetcher, type ResourceOptions, type ResourceState, type RootController, type Setter, type ShowProps, type SignalDevtoolsEvent, type SignalDevtoolsHook, type SignalGraphComputationNode, type SignalGraphDependency, type SignalGraphOwnerNode, type SignalGraphSnapshot, type SignalGraphSourceNode, type SignalGraphTrigger, type SignalOptions, type SignalTuple, type StoreOptions, type ThrottledOptions, type UnwrapStore, snapshot as devtoolsSnapshot, snapshot$1 as snapshot };

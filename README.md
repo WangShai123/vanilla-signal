@@ -41,7 +41,7 @@ script:
 
 <!-- ESM import -->
 <script type="module">
-  import { createSignal } from "https://unpkg.com/vanilla-signal/dist/index.js";
+  import { createSignal } from 'https://unpkg.com/vanilla-signal/dist/index.js';
 </script>
 ```
 
@@ -87,7 +87,7 @@ The recommended style is structured development: keep business logic and view re
 ```js
 const state = createDeepStore({
   rows: [],
-  filter: "",
+  filter: '',
 });
 
 const visibleRows = createMemo(() => {
@@ -107,7 +107,7 @@ render(
     })}
   </section>
 `,
-  document.querySelector("#app"),
+  document.querySelector('#app')
 );
 ```
 

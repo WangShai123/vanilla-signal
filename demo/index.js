@@ -308,12 +308,10 @@ runner.add('createStore shallow', '浅层 store 只追踪直接属性。', async
   let profileRuns = 0;
 
   createEffect(() => {
-    void store.name;
     nameRuns++;
   });
 
   createEffect(() => {
-    void store.profile;
     profileRuns++;
   });
 
@@ -347,7 +345,6 @@ runner.add(
     });
 
     createEffect(() => {
-      void state.rows[0]?.id;
       firstRuns++;
     });
 

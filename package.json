@@ -65,15 +65,14 @@
     "dev": "vp pack --watch",
     "test": "vp test",
     "check": "vp check",
-    "verify": "npm run check && npm run build && npm run test",
+    "verify": "pnpm run check && pnpm run build && pnpm run test",
     "prepublishOnly": "vp run build"
   },
   "devDependencies": {
-    "@types/node": "^26.1.2",
-    "@typescript/native-preview": "7.0.0-dev.20260509.2",
-    "bumpp": "^11.1.0",
-    "jsdom": "^30.0.1",
+    "@types/node": "^26.6.11",
+    "bumpp": "^12.3.0",
+    "jsdom": "^31.0.1",
     "typescript": "^7.0.2",
-    "vite-plus": "^0.2.7"
+    "vite-plus": "catalog:"
   }
 }
