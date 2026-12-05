@@ -11,10 +11,10 @@ export default defineConfig({
     target: 'es2022',
     platform: 'browser',
     minify: true,
+    clean: true,
     outputOptions: {
       comments: { annotation: false },
     },
-    clean: true,
     outExtensions({ format }) {
       return {
         js: format === 'es' ? '.js' : '.js',
@@ -22,6 +22,7 @@ export default defineConfig({
     },
     dts: { generator: 'tsrs' },
     exports: false,
+    sourcemap: false,
   },
 
   lint: {
