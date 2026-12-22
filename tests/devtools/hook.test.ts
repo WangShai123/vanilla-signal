@@ -11,8 +11,8 @@ import {
   bindList,
   flushSync,
   getDevtoolsSnapshot,
-  jsx,
   type SignalDevtoolsEvent,
+  t,
 } from '../../src/index';
 
 function installHook(
@@ -35,6 +35,40 @@ function installHook(
 describe('devtools hook module', () => {
   it('is safe when no devtools hook is installed', () => {
     expect(() => emit('test:event', { ok: true })).not.toThrow();
+  });
+
+  it('does not register nodes while disabled or retain disposed owners', () => {
+    installHook();
+    window.__SIGNAL_DEVTOOLS__!.enabled = false;
+    const before = getDevtoolsSnapshot();
+    for (let index = 0; index < 10; index++) {
+      createRoot((dispose) => {
+        const [read] = createSignal(index);
+        createEffect(read);
+        dispose();
+      });
+    }
+    expect(getDevtoolsSnapshot()).toEqual(before);
+
+    window.__SIGNAL_DEVTOOLS__!.enabled = true;
+    const dispose = createRoot((dispose) => {
+      createEffect(() => {}, { name: 'disposable' });
+      return dispose;
+    });
+    expect(
+      getDevtoolsSnapshot().computations.some(
+        (node) => node.name === 'disposable'
+      )
+    ).toBe(true);
+    dispose();
+    expect(
+      getDevtoolsSnapshot().computations.some(
+        (node) => node.name === 'disposable'
+      )
+    ).toBe(false);
+    expect(
+      getDevtoolsSnapshot().owners.some((node) => node.name === 'disposable')
+    ).toBe(false);
   });
 
   it('emits stable events and graph snapshots for core dependencies', () => {
@@ -112,7 +146,7 @@ describe('devtools hook module', () => {
     bindList(
       anchor,
       () => state.items,
-      (item) => jsx('span', { children: item.name, 'data-id': item.id }),
+      (item) => t('span', { 'data-id': item.id }, item.name),
       { key: (item) => item.id, debugName: 'user-list' }
     );
 

@@ -1,6 +1,13 @@
-import { access, createEffect, onCleanup } from '../core/runtime';
-import { emit, errorSummary } from '../devtools/hook';
-import { createDeepStore } from '../store/proxy';
+import {
+  access,
+  batch,
+  createEffect,
+  createSignal,
+  onCleanup,
+  untrack,
+} from '@core';
+import { emit, errorSummary } from '@devtools';
+import { createDeepStore } from '@store';
 import type {
   MaybeAccessor,
   ResourceAccessor,
@@ -8,47 +15,56 @@ import type {
   ResourceFetcher,
   ResourceOptions,
   ResourceState,
-} from '../types/public';
+} from '@signal-types/public';
 
-export function createResource<T, E = Error>(
-  fetcher: ResourceFetcher<T, undefined>,
-  options?: ResourceOptions<T, undefined, E>
-): [ResourceAccessor<T, E>, ResourceControls<T, undefined, E>];
-export function createResource<T, S, E = Error>(
-  source: MaybeAccessor<S>,
-  fetcher: ResourceFetcher<T, S>,
-  options?: ResourceOptions<T, S, E>
-): [ResourceAccessor<T, E>, ResourceControls<T, S, E>];
-export function createResource<T = any>(
-  source: any,
-  fetcher?: any,
-  options?: any
-): [ResourceAccessor<T, any>, ResourceControls<T, any, any>] {
-  if (typeof fetcher !== 'function') {
-    options = fetcher || {};
-    fetcher = source;
-    source = options.source;
+// Separate results let TypeScript infer from the fetcher even when the source is callable.
+export function createResource<
+  T = unknown,
+  S = undefined,
+  E = Error,
+  Result = T,
+>(
+  ...args:
+    | [
+        source: MaybeAccessor<S>,
+        fetcher: ResourceFetcher<Result, S>,
+        options?: ResourceOptions<Result, S, E>,
+      ]
+    | [fetcher: ResourceFetcher<T, S>, options?: ResourceOptions<T, S, E>]
+): [ResourceAccessor<Result, E>, ResourceControls<Result, S, E>] {
+  let source: MaybeAccessor<S> | undefined;
+  let fetcher: ResourceFetcher<Result, S>;
+  let options: ResourceOptions<T | Result, S, E>;
+  if (typeof args[1] === 'function') {
+    source = args[0] as MaybeAccessor<S>;
+    fetcher = args[1];
+    options = args[2] ?? {};
   } else {
-    options = options || {};
+    fetcher = args[0] as ResourceFetcher<Result, S>;
+    options = args[1] ?? {};
+    source = options.source;
   }
   const hasSource = source !== undefined;
   const resourceName = options.debugName || options.name;
 
-  const state = createDeepStore<ResourceState<T, any>>({
-    data: options.initialValue,
-    latest: options.initialValue,
+  const initialValue = options.initialValue as Result | undefined;
+  const state = createDeepStore<ResourceState<Result, E>>({
+    data: initialValue,
+    latest: initialValue,
     loading: false,
     error: null,
     isStale: false,
   });
 
   let requestId: number = 0;
-  let pending: Promise<any> | null = null;
+  const [pending, setPending] = createSignal<Promise<Result> | null>(null);
   let loadingTimer: ReturnType<typeof setTimeout> | null = null;
   let controller: AbortController | null = null;
   let disposed = false;
 
-  const hasData = () => state.data !== undefined;
+  const [hasResolved, setResolved] = createSignal(initialValue !== undefined);
+  const [failure, setFailure] = createSignal<{ error: E } | null>(null);
+  const hasData = () => hasResolved() || state.data !== undefined;
 
   function clearLoadingTimer(): void {
     if (loadingTimer) {
@@ -65,7 +81,9 @@ export function createResource<T = any>(
     }
 
     if (delay > 0) {
+      state.loading = false;
       loadingTimer = setTimeout(() => {
+        loadingTimer = null;
         state.loading = true;
       }, delay);
     } else {
@@ -75,17 +93,18 @@ export function createResource<T = any>(
 
   function abortCurrent(requestId: number): void {
     if (!controller) return;
-    controller.abort();
+    const previous = controller;
     controller = null;
+    previous.abort();
     emit('resource:abort', { name: resourceName, requestId });
   }
 
-  function getSourceValue(value: any): any {
-    return value === undefined && hasSource ? access(source) : value;
+  function getSourceValue(value?: S): S {
+    return (value === undefined && hasSource ? access(source) : value) as S;
   }
 
-  function autoLoad(value: any): void {
-    void load(value, false).catch(() => undefined);
+  function autoLoad(value: S): void {
+    untrack(() => void load(value, false).catch(() => undefined));
   }
 
   /**
@@ -95,8 +114,8 @@ export function createResource<T = any>(
    * @param {boolean} [refetching=false] - 标识当前是否为重新获取数据的操作。
    * @returns {Promise} 返回一个 Promise，解析后得到获取的数据。
    */
-  function load(value: any, refetching = false): Promise<T> {
-    if (disposed) return Promise.resolve(state.data as T);
+  function load(value: S, refetching = false): Promise<Result> {
+    if (disposed) return Promise.resolve(state.data as Result);
 
     // 生成唯一请求ID以处理竞态条件，并获取配置的加载延迟时间
     const id = ++requestId;
@@ -104,68 +123,83 @@ export function createResource<T = any>(
 
     //  abort 前一个未完成的请求，并创建新的 AbortController
     abortCurrent(id - 1);
+    if (disposed || id !== requestId)
+      return pending() ?? Promise.resolve(state.data as Result);
     controller =
       typeof AbortController !== 'undefined' ? new AbortController() : null;
 
-    // 重置错误状态，更新数据陈旧状态，并根据情况设置加载状态
-    state.error = null;
-    state.isStale = hasData();
-    setLoading(!hasData() || refetching, delay);
-    emit('resource:start', {
-      name: resourceName,
-      requestId: id,
-      value,
-      refetching,
-    });
-
-    let result: T | Promise<T>;
+    let result: Result | Promise<Result>;
     try {
-      result = fetcher(value, {
-        value,
-        refetching,
-        signal: controller?.signal,
-      });
+      result = untrack(() =>
+        fetcher(value, {
+          value,
+          refetching,
+          signal: controller?.signal,
+        })
+      );
     } catch (error) {
       result = Promise.reject(error);
     }
 
-    // 执行数据获取逻辑，处理成功响应与异常情况
-    pending = Promise.resolve(result)
-      .then((data: T) => {
-        // 忽略过时请求的响应，更新最新数据并重置加载状态
-        if (disposed || id !== requestId) return state.data;
+    const request = Promise.resolve(result).then(
+      (data: Result) => {
+        if (disposed || id !== requestId) return state.data as Result;
         clearLoadingTimer();
-        state.data = data;
-        state.latest = data;
-        state.loading = false;
-        state.isStale = false;
         controller = null;
+        batch(() => {
+          setResolved(true);
+          state.data = data;
+          state.latest = data;
+          state.loading = false;
+          state.isStale = false;
+          void setPending(null);
+        });
         emit('resource:success', {
           name: resourceName,
           requestId: id,
           stale: false,
         });
         return data;
-      })
-      .catch((error: any) => {
-        // 处理请求中止或失败的情况，仅对当前有效请求更新错误状态
-        if (disposed || id !== requestId) return state.data;
-        if (id === requestId) {
-          clearLoadingTimer();
+      },
+      (reason: unknown) => {
+        if (disposed || id !== requestId) return state.data as Result;
+        const error = reason as E;
+        clearLoadingTimer();
+        controller = null;
+        batch(() => {
+          setFailure({ error });
           state.error = error;
           state.loading = false;
           state.isStale = false;
-          controller = null;
-        }
+          void setPending(null);
+        });
         emit('resource:error', {
           name: resourceName,
           requestId: id,
           error: errorSummary(error),
         });
+        untrack(() => options.onError?.(error));
         throw error;
-      });
+      }
+    );
 
-    return pending;
+    if (!disposed && id === requestId) {
+      batch(() => {
+        setFailure(null);
+        state.error = null;
+        state.isStale = hasData();
+        setLoading(!hasData() || refetching, delay);
+        void setPending(request);
+      });
+      emit('resource:start', {
+        name: resourceName,
+        requestId: id,
+        value,
+        refetching,
+      });
+    }
+
+    return request;
   }
 
   onCleanup(() => {
@@ -173,16 +207,19 @@ export function createResource<T = any>(
     requestId++;
     clearLoadingTimer();
     abortCurrent(requestId - 1);
-    state.loading = false;
-    state.isStale = false;
+    batch(() => {
+      state.loading = false;
+      state.isStale = false;
+      void setPending(null);
+    });
   });
 
   if (hasSource) {
     createEffect(() => {
-      autoLoad(access(source));
+      autoLoad(getSourceValue());
     });
   } else {
-    autoLoad(undefined);
+    autoLoad(getSourceValue());
   }
 
   /**
@@ -193,39 +230,43 @@ export function createResource<T = any>(
    *
    * @returns {*} 当前资源数据。
    */
-  function read(): T | undefined {
-    if (
-      options.suspense &&
-      state.loading &&
-      state.data === undefined &&
-      pending
-    ) {
-      throw pending;
+  function readData(): Result | undefined {
+    const request = options.suspense ? pending() : null;
+    const data = state.data;
+    if (request && !hasResolved() && data === undefined) throw request;
+    if (options.throwErrors) {
+      const rejected = failure();
+      if (rejected) throw rejected.error;
     }
-    if (options.throwErrors && state.error) throw state.error;
-    return state.data;
+    return data;
   }
 
-  (read as ResourceAccessor<T>).loading = () => state.loading;
-  (read as ResourceAccessor<T>).error = () => state.error;
-  (read as ResourceAccessor<T>).latest = () => state.latest;
+  const read: ResourceAccessor<Result, E> = Object.assign(readData, {
+    loading: () => state.loading,
+    error: () => state.error,
+    latest: () => state.latest,
+  });
 
   return [
-    read as ResourceAccessor<T>,
+    read,
     {
       state,
-      mutate(value: T | ((previous: T | undefined) => T)) {
-        state.data =
+      mutate(value: Result | ((previous: Result | undefined) => Result)) {
+        const next =
           typeof value === 'function'
-            ? (value as (previous: T | undefined) => T)(state.data)
+            ? (value as (previous: Result | undefined) => Result)(state.data)
             : value;
-        state.latest = state.data;
+        batch(() => {
+          setResolved(true);
+          state.data = next;
+          state.latest = next;
+        });
         emit('resource:mutate', { name: resourceName });
       },
-      reload(value?: any) {
+      reload(value?: S) {
         return load(getSourceValue(value), true);
       },
-      refetch(value?: any) {
+      refetch(value?: S) {
         return load(getSourceValue(value), false);
       },
     },

@@ -1,4 +1,4 @@
-# 第 3 集：render、jsx 模板和 DOM 绑定
+# 第 3 集：render、t 模板和 DOM 绑定
 
 ## 本集目标
 
@@ -8,17 +8,17 @@
 
 前面我们已经学会了状态和派生值。但前端最终还是要把内容显示到页面上。
 
-这一集我们学习 `render` 和 `jsx`...`。它们能让我们在原生浏览器环境里，用接近 HTML 的写法创建 DOM，并且让文本、属性、样式、事件都能响应式更新。
+这一集我们学习 `render` 和 `t`...`。它们能让我们在原生浏览器环境里，用接近 HTML 的写法创建 DOM，并且让文本、属性、样式、事件都能响应式更新。
 
 ## 1. render：把 UI 挂到页面
 
 ### 代码
 
 ```js
-const { render, jsx } = vanillaSignal;
+const { render, t } = vanillaSignal;
 
 render(
-  () => jsx`
+  () => t`
     <section>
       <h1>Hello vanillaSignal</h1>
     </section>
@@ -37,7 +37,9 @@ render(
 
 `render` 会把内容插入容器，并返回一个 `dispose` 函数，用来销毁这块 UI。
 
-## 2. jsx``：无构建环境下写模板
+## 2. 使用 t 编写免构建模板
+
+`t` 代表 tagged template，既可以作为模板标签，也可以按函数调用。
 
 ### 口播
 
@@ -46,7 +48,7 @@ render(
 所以 `vanillaSignal` 提供了 tagged template 写法，也就是：
 
 ```js
-jsx`<div>内容</div>`;
+t`<div>内容</div>`;
 ```
 
 它看起来像 HTML，但本质上还是 JavaScript 模板字符串。
@@ -56,12 +58,12 @@ jsx`<div>内容</div>`;
 ### 代码
 
 ```js
-const { createSignal, render, jsx } = vanillaSignal;
+const { createSignal, render, t } = vanillaSignal;
 
 const [name, setName] = createSignal('小明');
 
 render(
-  () => jsx`
+  () => t`
     <section>
       <h2>${() => `你好，${name()}`}</h2>
       <input
@@ -95,7 +97,7 @@ ${() => `你好，${name()}`}
 ```js
 const [disabled, setDisabled] = createSignal(false);
 
-jsx`
+t`
   <button disabled=${disabled}>
     保存
   </button>
@@ -117,7 +119,7 @@ jsx`
 ```js
 const [active, setActive] = createSignal(false);
 
-jsx`
+t`
   <button
     class=${() => (active() ? 'tab is-active' : 'tab')}
     onClick=${() => setActive((value) => !value)}
@@ -140,7 +142,7 @@ jsx`
 ```js
 const [progress, setProgress] = createSignal(40);
 
-jsx`
+t`
   <div class="bar">
     <div
       class="bar-inner"
@@ -164,7 +166,7 @@ CSS 属性名建议用 JavaScript 写法，例如 `backgroundColor`。
 ### 代码
 
 ```js
-jsx`
+t`
   <button onClick=${() => setCount((value) => value + 1)}>
     +1
   </button>
@@ -183,14 +185,14 @@ UI 会因为状态变化自动更新。
 
 ### 口播
 
-如果你要在 `jsx``...`` 里写 SVG，可以直接写 `<svg>`。
+如果你要在 `t``...`` 里写 SVG，可以直接写 `<svg>`。
 
 ### 代码
 
 ```js
 const [liked, setLiked] = createSignal(false);
 
-jsx`
+t`
   <button onClick=${() => setLiked((value) => !value)}>
     <svg width="20" height="20" viewBox="0 0 24 24">
       <path
@@ -209,17 +211,17 @@ jsx`
 
 注意像 `stroke-width` 这种带中划线的 SVG 属性，在模板里可以直接写。
 
-如果你用 `jsx('svg', props)` 这种函数调用写法，带中划线的属性需要加引号：
+如果你用 `t('svg', props)` 这种函数调用写法，带中划线的属性需要加引号：
 
 ```js
-jsx('path', {
+t('path', {
   d: 'M4 12h16',
   stroke: 'currentColor',
   'stroke-width': 2,
 });
 ```
 
-## 9. h / jsx() 函数写法
+## 9. h / t() 函数写法
 
 ### 口播
 
@@ -228,16 +230,19 @@ jsx('path', {
 ### 代码
 
 ```js
-const node = jsx('button', {
-  class: () => (count() > 0 ? 'active' : ''),
-  onClick: () => setCount((value) => value + 1),
-  children: () => `count: ${count()}`,
-});
+const node = t(
+  'button',
+  {
+    class: () => (count() > 0 ? 'active' : ''),
+    onClick: () => setCount((value) => value + 1),
+  },
+  () => `count: ${count()}`
+);
 ```
 
 ### 讲解
 
-这种写法不如模板直观，但它很适合封装底层工具，或者配合 JSX 编译器。
+动态决定标签或封装 DOM 工具时，可以直接调用 `t`。
 
 ## 10. 一个完整例子：登录状态卡片
 
@@ -247,13 +252,13 @@ const node = jsx('button', {
 <div id="app"></div>
 <script src="../dist/index.umd.js"></script>
 <script>
-  const { createSignal, render, jsx } = vanillaSignal;
+  const { createSignal, render, t } = vanillaSignal;
 
   const [name, setName] = createSignal('');
   const [loggedIn, setLoggedIn] = createSignal(false);
 
   render(
-    () => jsx`
+    () => t`
       <section>
         <h2>${() => (loggedIn() ? `欢迎，${name()}` : '请登录')}</h2>
 
@@ -294,7 +299,7 @@ const node = jsx('button', {
 这一集我们学会了：
 
 - `render` 用来挂载 UI。
-- `jsx`...` 用来在无构建环境里写模板。
+- `t`...` 用来在无构建环境里写模板。
 - 文本、属性、class、style、事件都可以和 signal 连接。
 - SVG 可以直接写在模板里。
 

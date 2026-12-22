@@ -1,10 +1,4 @@
-import {
-  access,
-  createEffect,
-  createRoot,
-  isAccessor,
-  onCleanup,
-} from '../core/runtime';
+import { createEffect, createRoot, isAccessor, onCleanup } from '@core';
 
 /**
  * 判断当前环境是否可访问 DOM。
@@ -22,7 +16,10 @@ export function canUseDOM(): boolean {
  * @returns {boolean} 如果值是 DOM Node 则返回 true。
  */
 export function isNode(value: unknown): value is Node {
-  return canUseDOM() && value instanceof Node;
+  if (typeof value !== 'object' || value === null) return false;
+  if (typeof Node !== 'undefined' && value instanceof Node) return true;
+  const ViewNode = (value as Node).ownerDocument?.defaultView?.Node;
+  return !!ViewNode && value instanceof ViewNode;
 }
 
 /**
@@ -33,25 +30,48 @@ export function isNode(value: unknown): value is Node {
  * @param {*} value - 可渲染值。
  * @returns {Node[]} DOM 节点数组。
  */
-export function normalizeNodes(value: any): Node[] {
-  value = access(value);
+const fragmentCleanups = new WeakMap<Node, () => void>();
 
-  if (value == null || value === false || value === true) return [];
+export function setFragmentCleanup(
+  fragment: DocumentFragment,
+  dispose: () => void
+): void {
+  fragmentCleanups.set(fragment, dispose);
+}
 
+function collectNodes(
+  value: any,
+  doc: Document,
+  slots: Array<() => void>
+): Node[] {
+  if (value == null || typeof value === 'boolean') return [];
   if (Array.isArray(value)) {
-    const nodes: Node[] = [];
-    value.forEach((item) => {
-      nodes.push(...normalizeNodes(item));
-    });
-    return nodes;
+    return value.flatMap((item) => collectNodes(item, doc, slots));
   }
-
-  if (isNode(value) && value.nodeType === 11) {
+  if (isAccessor(value)) {
+    const fragment = doc.createDocumentFragment();
+    const end = doc.createComment('');
+    fragment.append(end);
+    const dispose = insert(fragment, value, end);
+    const start = doc.createComment('');
+    fragment.prepend(start);
+    slots.push(() => {
+      dispose();
+      start.remove();
+      end.remove();
+    });
+    return Array.from(fragment.childNodes);
+  }
+  if (isNode(value)) {
+    if (value.nodeType !== 11) return [value];
+    const dispose = fragmentCleanups.get(value);
+    if (dispose) {
+      slots.push(dispose);
+      fragmentCleanups.delete(value);
+    }
     return Array.from(value.childNodes);
   }
-
-  if (isNode(value)) return [value];
-  return [document.createTextNode(String(value))];
+  return [doc.createTextNode(String(value))];
 }
 
 /**
@@ -80,9 +100,22 @@ export function insert(
   marker: Node | null = null
 ): () => void {
   let current: Node[] = [];
+  let slots: Array<() => void> = [];
+  const doc =
+    parent.ownerDocument ||
+    (parent.nodeType === 9 ? (parent as Document) : document);
 
   const update = (next: any) => {
-    const nodes = normalizeNodes(next);
+    const host = marker ? marker.parentNode : parent;
+    if (!host) return;
+    const nextSlots: Array<() => void> = [];
+    let nodes: Node[];
+    try {
+      nodes = collectNodes(next, doc, nextSlots);
+    } catch (error) {
+      nextSlots.forEach((dispose) => dispose());
+      throw error;
+    }
 
     if (
       current.length === 1 &&
@@ -94,21 +127,27 @@ export function insert(
       return;
     }
 
-    removeNodes(current);
-    nodes.forEach((node) => parent.insertBefore(node, marker));
-    current = nodes;
+    slots.forEach((dispose) => dispose());
+    if (
+      current.length !== nodes.length ||
+      !nodes.every((node, index) => node === current[index])
+    ) {
+      removeNodes(current);
+      nodes.forEach((node) => host.insertBefore(node, marker));
+      current = nodes;
+    }
+    slots = nextSlots;
   };
 
-  if (isAccessor(value)) {
-    const effect = createEffect(() => update(value()));
-    return () => {
-      effect.dispose();
-      removeNodes(current);
-    };
-  }
-
-  update(value);
-  return () => removeNodes(current);
+  const effect = isAccessor(value) ? createEffect(() => update(value())) : null;
+  if (!effect) update(value);
+  return () => {
+    effect?.dispose();
+    slots.forEach((dispose) => dispose());
+    slots = [];
+    removeNodes(current);
+    current = [];
+  };
 }
 
 /**
@@ -120,11 +159,21 @@ export function insert(
  * @param {Element} container - DOM 容器。
  * @returns {Function} root dispose 函数。
  */
-export function render(value: any, container: Element): any {
+const mounts = new WeakMap<Element, () => void>();
+
+export function render(value: any, container: Element): () => void {
+  mounts.get(container)?.();
   container.textContent = '';
-  return createRoot((dispose) => {
+  let unmount = () => {};
+  createRoot((dispose) => {
+    unmount = dispose;
     const cleanup = insert(container, value);
-    onCleanup(cleanup);
+    onCleanup(() => {
+      if (mounts.get(container) === dispose) mounts.delete(container);
+      cleanup();
+    });
+    mounts.set(container, dispose);
     return dispose;
   });
+  return unmount;
 }

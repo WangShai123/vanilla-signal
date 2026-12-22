@@ -27,8 +27,8 @@ describe('package publishing metadata', () => {
       browser: './dist/index.js',
       default: './dist/index.js',
     });
-    expect(pkg.exports?.['./jsx-runtime']).toEqual(pkg.exports?.['.']);
-    expect(pkg.exports?.['./jsx-dev-runtime']).toEqual(pkg.exports?.['.']);
+    expect(pkg.exports?.['./jsx-runtime']).toBeUndefined();
+    expect(pkg.exports?.['./jsx-dev-runtime']).toBeUndefined();
     expect(pkg.exports?.['./utils']).toBeUndefined();
   });
 
@@ -42,17 +42,28 @@ describe('package publishing metadata', () => {
     expect(zhReadme).not.toContain('https://unpkg.com/vanillaSignal/');
   });
 
-  it('resolves package entry and JSX runtime subpath', async () => {
+  it('resolves the package entry with the template API', async () => {
     const entrySubpath = 'vanilla-signal';
-    const jsxRuntimeSubpath = 'vanilla-signal/jsx-runtime';
     const entry = await import(entrySubpath);
-    const jsxRuntime = await import(jsxRuntimeSubpath);
 
     expect(typeof entry.createSignal).toBe('function');
     expect(typeof entry.createDebounced).toBe('function');
     expect(typeof entry.createThrottled).toBe('function');
-    expect(typeof jsxRuntime.jsx).toBe('function');
-    expect(typeof jsxRuntime.jsxs).toBe('function');
-    expect(typeof jsxRuntime.Fragment).toBe('function');
+    expect(typeof entry.t).toBe('function');
+    expect(typeof entry.h).toBe('function');
+    expect(typeof entry.Fragment).toBe('function');
+    expect(typeof entry.Lazy).toBe('function');
+    expect(typeof entry.Loading).toBe('function');
+    for (const name of [
+      'jsx',
+      'jsxs',
+      'jsxDEV',
+      'createElement',
+      'createComputed',
+      'onDispose',
+      'devtoolsSnapshot',
+    ]) {
+      expect(entry).not.toHaveProperty(name);
+    }
   });
 });

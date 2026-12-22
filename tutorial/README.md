@@ -1,6 +1,6 @@
 # vanillaSignal UI 教程视频脚本
 
-这套脚本面向初级用户，目标不是把 API 背一遍，而是让观众理解：为什么原生 DOM 写复杂交互会累，`vanillaSignal` 如何用 signal、effect、memo、store、JSX 模板把 UI 状态变得更直观。
+这套脚本面向初级用户，目标不是把 API 背一遍，而是让观众理解：为什么原生 DOM 写复杂交互会累，`vanillaSignal` 如何用 signal、effect、memo、store、模板把 UI 状态变得更直观。
 
 ## 推荐视频结构
 
@@ -8,7 +8,7 @@
 | ---- | -------------------------------- | -------------------------------------------------------------------------------------------- | ---------- |
 | 1    | `01-认识-vanilla-signal.md`      | 从原生 DOM 痛点引出细粒度响应式                                                              | 8-12 分钟  |
 | 2    | `02-signal-effect-memo.md`       | 掌握 `createSignal`、`createEffect`、`createMemo`                                            | 12-16 分钟 |
-| 3    | `03-render-jsx-dom.md`           | 用 `render`、`jsx``、事件和动态属性构建 UI                                                   | 12-16 分钟 |
+| 3    | `03-render-jsx-dom.md`           | 用 `render`、`t`、事件和动态属性构建 UI                                                      | 12-16 分钟 |
 | 4    | `04-store-form-list.md`          | 用 `createDeepStore` 写表单、列表、派生统计                                                  | 15-20 分钟 |
 | 5    | `05-show-for-async.md`           | 条件渲染、列表渲染、异步请求状态                                                             | 15-20 分钟 |
 | 6    | `06-mini-project.md`             | 完整小项目：任务面板                                                                         | 20-30 分钟 |
@@ -28,7 +28,7 @@
 ```html
 <script src="./dist/index.umd.js"></script>
 <script>
-  const { createSignal, createMemo, createDeepStore, render, jsx, For, Show } =
+  const { createSignal, createMemo, createDeepStore, render, t, For, Show } =
     vanillaSignal;
 </script>
 ```
@@ -41,7 +41,7 @@ import {
   createMemo,
   createDeepStore,
   render,
-  jsx,
+  t,
   For,
   Show,
 } from './dist/index.js';
@@ -59,7 +59,7 @@ import {
 - `createEffect`：当读过的值变化时，自动重新执行一段副作用。
 - `createMemo`：像 Excel 公式一样，根据其他状态算出新值。
 - `createDeepStore`：把对象和数组变成响应式状态，适合表单、列表、业务页面。
-- `jsx`...`：无构建环境下，用接近 HTML 的方式创建 DOM。
+- `t`...`：无构建环境下，用接近 HTML 的方式创建 DOM。
 - `render`：把响应式 UI 挂到页面上，并负责清理。
 - `Show` / `For`：用组件化写法处理条件和列表。
 - `createResource`：把请求的 loading、error、data 管起来。

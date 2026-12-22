@@ -6,7 +6,7 @@
 
 - `createDeepStore` 管理页面状态。
 - `createMemo` 计算统计信息。
-- `jsx`...` 编写 UI。
+- `t`...` 编写 UI。
 - `For` 渲染列表。
 - `Show` 渲染空状态和筛选提示。
 - `produce` 批量修改。
@@ -158,7 +158,7 @@
         produce,
         snapshot,
         render,
-        jsx,
+        t,
         For,
         Show,
       } = vanillaSignal;
@@ -288,7 +288,7 @@ function exportData() {
 
 ```js
 render(
-  () => jsx`
+  () => t`
     <main class="page">
       <h1>任务面板</h1>
 
@@ -350,7 +350,7 @@ render(
 
       ${Show({
         when: () => state.filter !== 'all',
-        children: jsx`
+        children: t`
           <p>
             ${() =>
               state.filter === 'active'
@@ -364,8 +364,8 @@ render(
         ${For({
           each: visibleTodos,
           key: (todo) => todo.id,
-          fallback: jsx`<div class="empty">暂无任务</div>`,
-          children: (todo) => jsx`
+          fallback: t`<div class="empty">暂无任务</div>`,
+          children: (todo) => t`
             <label class=${() => (todo().done ? 'item done' : 'item')} for=${() => todo().id}>
               <input
                 id=${() => todo().id}
@@ -435,7 +435,7 @@ render(
 
 第三步，写事件函数修改状态。
 
-第四步，用 `render` 和 `jsx`...` 描述 UI。
+第四步，用 `render` 和 `t`...` 描述 UI。
 
 第五步，用 `Show` 和 `For` 处理条件与列表。
 

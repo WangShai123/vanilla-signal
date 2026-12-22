@@ -1,11 +1,10 @@
 {
   "name": "vanilla-signal",
-  "version": "1.1.15",
+  "version": "1.2.0",
   "private": false,
   "description": "A fine-grained reactive runtime that brings Signal-based reactive design to framework-free, dependency-free, build-free vanilla JS.",
   "keywords": [
-    "jsx",
-    "jsxs",
+    "template",
     "module",
     "reactivity",
     "runtime",
@@ -19,7 +18,7 @@
   "bugs": {
     "url": "https://github.com/WangShai123/vanilla-signal/issues"
   },
-  "license": "ISC",
+  "license": "MIT",
   "author": "Wang Shai <hiwangshai@gmail.com>",
   "repository": {
     "type": "git",
@@ -42,18 +41,6 @@
       "browser": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./jsx-dev-runtime": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "browser": "./dist/index.js",
-      "default": "./dist/index.js"
-    },
-    "./jsx-runtime": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "browser": "./dist/index.js",
-      "default": "./dist/index.js"
-    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -62,16 +49,16 @@
   "scripts": {
     "build": "vp pack",
     "pack": "vp check --fix && vp pack",
-    "dev": "vp pack --watch",
+    "dev": "vp dev",
     "test": "vp test",
     "check": "vp check",
     "verify": "pnpm run check && pnpm run build && pnpm run test",
     "prepublishOnly": "vp run build"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "jsdom": "^31.0.1",
-    "typescript": "^7.0.2",
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2",
     "vite-plus": "catalog:"
   }
 }

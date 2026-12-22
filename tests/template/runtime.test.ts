@@ -7,7 +7,8 @@ import {
   flushSync,
   Fragment,
   h,
-  jsx,
+  Show,
+  t,
 } from '../../src/index';
 
 function setupDOM() {
@@ -18,20 +19,26 @@ function setupDOM() {
   globalThis.Text = dom.window.Text;
 }
 
-describe('jsx runtime and template modules', () => {
+describe('template module', () => {
   beforeEach(() => setupDOM());
 
-  it('creates html and svg elements through h/jsx', () => {
+  it('keeps dynamic t slots in tables', () => {
+    const [name, setName] = createSignal('Ada');
+    const view =
+      t`<table><tbody><tr>${() => t`<td>${name()}</td>`}</tr></tbody></table>` as HTMLTableElement;
+    expect(view.rows[0].cells[0].textContent).toBe('Ada');
+    flushSync(() => setName('Grace'));
+    expect(view.rows[0].cells[0].textContent).toBe('Grace');
+  });
+
+  it('creates html and svg elements through h/t', () => {
     const button = h('button', { class: 'primary' }, 'Save');
     const gradient = h(
       'linearGradient',
       { id: 'brand' },
       h('stop', { offset: '0%' })
     );
-    const icon = jsx('svg', {
-      viewBox: '0 0 10 10',
-      children: h('defs', null, gradient),
-    });
+    const icon = t('svg', { viewBox: '0 0 10 10' }, h('defs', null, gradient));
 
     expect(button).toBeInstanceOf(window.HTMLButtonElement);
     expect(button.textContent).toBe('Save');
@@ -40,9 +47,30 @@ describe('jsx runtime and template modules', () => {
     expect(icon.querySelector('linearGradient')).toBe(gradient);
   });
 
+  it('renders a reactive child or array from the third argument', () => {
+    const [label, setLabel] = createSignal('Save');
+    const button = t('button', null, [0, ': ', label]);
+
+    expect(button.textContent).toBe('0: Save');
+    flushSync(() => setLabel('Saved'));
+    expect(button.textContent).toBe('0: Saved');
+  });
+
+  it('passes the third argument to a component as its children prop', () => {
+    const [name, setName] = createSignal('Ada');
+    const view = t(Show<string>, { when: name, fallback: 'Guest' }, (value) =>
+      t('strong', null, value)
+    );
+    const host = t('div', null, view);
+
+    expect(host.querySelector('strong')?.textContent).toBe('Ada');
+    flushSync(() => setName(''));
+    expect(host.textContent).toBe('Guest');
+  });
+
   it('updates tagged template dynamic values', () => {
     const [name, setName] = createSignal('Ada');
-    const node = jsx`<span>${name}</span>` as HTMLElement;
+    const node = t`<span>${name}</span>` as HTMLElement;
 
     expect(node.textContent).toBe('Ada');
 
@@ -60,7 +88,7 @@ describe('jsx runtime and template modules', () => {
       active: true,
       pending: true,
     });
-    const node = jsx('div', {
+    const node = t('div', {
       style: styles,
       classList: classes,
     }) as HTMLElement;

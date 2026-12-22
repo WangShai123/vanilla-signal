@@ -13,6 +13,29 @@ import {
 } from '../../src/index';
 
 describe('store proxy module', () => {
+  it('tracks symbol values and additions whose value is undefined', () => {
+    const symbol = Symbol('field');
+    const store = createDeepStore({ [symbol]: 0 } as {
+      [symbol]: number;
+      field?: string;
+    });
+    const values: unknown[] = [];
+    const effect = createEffect(() =>
+      values.push([store[symbol], 'field' in store, Object.keys(store)])
+    );
+    flushSync(() => {
+      store[symbol] = 1;
+    });
+    flushSync(() => {
+      store.field = undefined;
+    });
+    expect(values).toEqual([
+      [0, false, []],
+      [1, false, []],
+      [1, true, ['field']],
+    ]);
+    effect.dispose();
+  });
   it('tracks deep property writes without DOM dependencies', () => {
     const state = createDeepStore({
       user: { name: 'Ada' },

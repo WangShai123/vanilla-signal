@@ -17,7 +17,7 @@ import {
   html,
   isReadonlyStore,
   isStore,
-  jsx,
+  t,
   onCleanup,
   raw,
   render,
@@ -87,7 +87,7 @@ describe('documentation examples smoke tests', () => {
     const app = document.getElementById('app') as HTMLElement;
 
     render(
-      () => jsx`
+      () => t`
         <section>
           <input
             value=${() => state.filter}
@@ -98,7 +98,7 @@ describe('documentation examples smoke tests', () => {
           ${For({
             each: visibleRows,
             key: (row) => row.id,
-            children: (row) => jsx`<div>${() => row().name}</div>`,
+            children: (row) => t`<div>${() => row().name}</div>`,
           })}
         </section>
       `,
@@ -157,7 +157,7 @@ describe('documentation examples smoke tests', () => {
 
   it('runs DOM, JSX, SVG, and HTML helper examples', () => {
     const app = document.getElementById('app') as HTMLElement;
-    const dispose = render(jsx`<button>Save</button>`, app);
+    const dispose = render(t`<button>Save</button>`, app);
 
     expect(app.textContent).toBe('Save');
     dispose();
@@ -174,7 +174,7 @@ describe('documentation examples smoke tests', () => {
     bindList(
       anchor,
       () => state.items,
-      (item, index, itemAccessor) => jsx`
+      (item, index, itemAccessor) => t`
         <div data-id=${item.id}>
           ${() => `${index()}:${itemAccessor().name}`}
         </div>
@@ -192,10 +192,11 @@ describe('documentation examples smoke tests', () => {
     expect(app.textContent).toContain('1:Ada');
 
     const button = h('button', { onClick: () => undefined }, 'Save');
-    const icon = jsx('svg', {
-      viewBox: '0 0 10 10',
-      children: jsx('circle', { cx: 5, cy: 5, r: 4 }),
-    });
+    const icon = t(
+      'svg',
+      { viewBox: '0 0 10 10' },
+      t('circle', { cx: 5, cy: 5, r: 4 })
+    );
     const node = html('<span>ready</span>');
 
     expect(button).toBeInstanceOf(window.HTMLButtonElement);

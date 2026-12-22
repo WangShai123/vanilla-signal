@@ -5,6 +5,7 @@ import {
   disposeSource,
   emit,
   errorSummary,
+  isDevtoolsEnabled,
   markComputationTrigger,
   nextOwnerId,
   ownerPath,
@@ -16,16 +17,16 @@ import {
   updateComputation,
   updateOwner,
   updateSource,
-} from '../devtools/hook';
+} from '@devtools';
 import type {
   ComputationNode,
   ComputationOptions,
   OwnerNode,
   ReactiveSource,
-} from '../types/internal';
+} from '@signal-types/internal';
 import type {
   Accessor,
-  AccessorValues,
+  WatchValue,
   Computation,
   DebugOptions,
   EffectOptions,
@@ -36,12 +37,13 @@ import type {
   RootController,
   SignalOptions,
   SignalTuple,
-} from '../types/public';
+} from '@signal-types/public';
 
 // 计算节点的状态常量：0 表示清洁（无待处理更新）
 const CLEAN = 0;
 // 计算节点的状态常量：1 表示过时（数据已变更，需要重新计算）
-const STALE = 1;
+const CHECK = 1; // An upstream memo may have changed.
+const STALE = 2;
 
 // 当前正在执行的监听者（Listener），用于在读取信号时建立依赖关系
 let Listener: ComputationNode | null = null;
@@ -64,6 +66,8 @@ let computationId: number = 0;
 const EFFECT_QUEUE = new Set<ComputationNode>();
 // 待执行的过渡（Transition）副作用队列，存储低优先级、可延迟更新的计算节点
 const TRANSITION_QUEUE = new Set<ComputationNode>();
+const MEMO_QUEUE = new Set<ComputationNode>();
+let flushingMemos = false;
 // 一个已解析的 Promise 实例，用于在不支持 queueMicrotask 的环境中模拟微任务调度
 const resolvedPromise = Promise.resolve();
 
@@ -167,6 +171,10 @@ export function getOwner(): OwnerNode | null {
   return Owner;
 }
 
+export function isTracking(): boolean {
+  return Listener !== null && !Listener.disposed;
+}
+
 /**
  * 创建一个所有者对象，用于管理资源的生命周期和清理逻辑。
  *
@@ -227,7 +235,7 @@ export function runWithOwner<T = any>(
   Owner = owner || null;
   try {
     // 在指定的 owner 上下文中执行函数
-    return fn();
+    return untrack(fn);
   } catch (error) {
     // 尝试处理执行过程中抛出的错误；若处理失败则重新抛出
     if (!handleError(error, owner)) throw error;
@@ -255,7 +263,7 @@ function runCleanups(owner: OwnerNode): void {
   // 逆序遍历并执行清理函数，确保后注册的先执行（LIFO 顺序）
   for (let i = cleanups.length - 1; i >= 0; i--) {
     try {
-      cleanups[i]();
+      untrack(cleanups[i]);
     } catch (error) {
       // 捕获单个清理函数的异常，发出错误事件并记录日志，避免中断其余清理流程
       emit('cleanup:error', {
@@ -383,12 +391,14 @@ function trackSource(source: ReactiveSource): void {
   if (!source.observers.has(Listener)) {
     source.observers.add(Listener);
     Listener.sources.add(source);
-    updateSource(source);
-    updateComputation(Listener);
-    emit('dependency:add', {
-      source: sourceSummary(source),
-      computation: computationSummary(Listener),
-    });
+    if (isDevtoolsEnabled()) {
+      updateSource(source);
+      updateComputation(Listener);
+      emit('dependency:add', {
+        source: sourceSummary(source),
+        computation: computationSummary(Listener),
+      });
+    }
   }
 }
 
@@ -407,16 +417,46 @@ function notifySource(source: ReactiveSource): void {
   // 将观察者集合转换为数组以便遍历
   const observers = Array.from(source.observers);
   // 遍历所有观察者并标记为过时状态
-  for (let i = 0; i < observers.length; i++) {
-    markComputationTrigger(observers[i], {
-      sourceId: source.sourceId,
-      sourceType: source.sourceType,
-      name: source.name,
-      key: source.key,
-      storeId: source.storeId,
-    });
-    markStale(observers[i]);
+  for (const observer of observers) {
+    if (isDevtoolsEnabled()) {
+      markComputationTrigger(observer, {
+        sourceId: source.sourceId,
+        sourceType: source.sourceType,
+        name: source.name,
+        key: source.key,
+        storeId: source.storeId,
+      });
+    }
+    markStale(observer);
   }
+}
+
+function markMemoDependents(node: ComputationNode): void {
+  for (const observer of node.observers || []) {
+    if (observer.type === 'memo' && observer.state === CLEAN) {
+      observer.state = CHECK;
+      markMemoDependents(observer);
+    }
+  }
+}
+
+function flushMemos(): void {
+  if (flushingMemos || !MEMO_QUEUE.size) return;
+  flushingMemos = true;
+  const errors: unknown[] = [];
+  try {
+    for (const memo of MEMO_QUEUE) {
+      MEMO_QUEUE.delete(memo);
+      try {
+        runMemo(memo);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+  } finally {
+    flushingMemos = false;
+  }
+  if (errors.length > 0) throw errors[0];
 }
 
 /**
@@ -435,7 +475,10 @@ function markStale(node: ComputationNode | null | undefined): void {
     if (node.state === STALE) return;
     node.state = STALE;
     // 如果存在观察者，则运行 memo 计算以传播变化
-    if ((node.observers?.size || 0) > 0) runMemo(node);
+    if (node.observers?.size) {
+      markMemoDependents(node);
+      MEMO_QUEUE.add(node);
+    }
     return;
   }
 
@@ -453,7 +496,10 @@ function markStale(node: ComputationNode | null | undefined): void {
  * @returns {void}
  */
 function scheduleComputation(node: ComputationNode | null | undefined): void {
-  if (!node || node.disposed || node.queued) return;
+  if (!node || node.disposed) return;
+  if (node.queued && (transitionDepth > 0 || !TRANSITION_QUEUE.delete(node))) {
+    return;
+  }
 
   node.queued = true;
   if (transitionDepth > 0) {
@@ -473,7 +519,8 @@ function scheduleComputation(node: ComputationNode | null | undefined): void {
  * @returns {void}
  */
 function scheduleEffectFlush(): void {
-  if (batchDepth > 0 || effectFlushPending || flushing) return;
+  if (batchDepth > 0 || effectFlushPending || flushing || !EFFECT_QUEUE.size)
+    return;
   effectFlushPending = true;
   queueTask(flushEffects);
 }
@@ -486,7 +533,8 @@ function scheduleEffectFlush(): void {
  * @returns {void}
  */
 function scheduleTransitionFlush(): void {
-  if (batchDepth > 0 || transitionFlushPending) return;
+  if (batchDepth > 0 || transitionFlushPending || !TRANSITION_QUEUE.size)
+    return;
   transitionFlushPending = true;
 
   /**
@@ -495,7 +543,7 @@ function scheduleTransitionFlush(): void {
   const schedule: (callback: () => void) => void =
     typeof requestIdleCallback === 'function'
       ? (callback) => {
-          requestIdleCallback(callback);
+          requestIdleCallback(callback, { timeout: 100 });
         }
       : (callback) => {
           setTimeout(callback, 0);
@@ -519,6 +567,18 @@ function drainQueue(queue: Set<ComputationNode>): ComputationNode[] {
   return computations;
 }
 
+function runQueue(queue: Set<ComputationNode>, errors: unknown[]): void {
+  for (const computation of drainQueue(queue)) {
+    computation.queued = false;
+    if (computation.disposed) continue;
+    try {
+      runEffect(computation);
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+}
+
 /**
  * 刷新普通副作用队列。
  *
@@ -532,25 +592,24 @@ function flushEffects(): void {
 
   effectFlushPending = false;
   flushing = true;
+  const errors: unknown[] = [];
 
   try {
     let guard = 0;
     while (EFFECT_QUEUE.size > 0) {
       if (++guard > 100000) {
+        for (const computation of EFFECT_QUEUE) computation.queued = false;
+        EFFECT_QUEUE.clear();
         throw new Error('Possible infinite reactive update loop');
       }
 
-      const computations = drainQueue(EFFECT_QUEUE);
-      for (let i = 0; i < computations.length; i++) {
-        const computation = computations[i];
-        computation.queued = false;
-        if (!computation.disposed) runEffect(computation);
-      }
+      runQueue(EFFECT_QUEUE, errors);
     }
   } finally {
     flushing = false;
     if (EFFECT_QUEUE.size > 0) scheduleEffectFlush();
   }
+  if (errors.length > 0) throw errors[0];
 }
 
 /**
@@ -564,14 +623,9 @@ function flushTransitions(): void {
   transitionFlushPending = false;
 
   if (TRANSITION_QUEUE.size === 0) return;
-  const computations = drainQueue(TRANSITION_QUEUE);
-  batch(() => {
-    for (let i = 0; i < computations.length; i++) {
-      const computation = computations[i];
-      computation.queued = false;
-      if (!computation.disposed) runEffect(computation);
-    }
-  });
+  const errors: unknown[] = [];
+  batch(() => runQueue(TRANSITION_QUEUE, errors));
+  if (errors.length > 0) throw errors[0];
 }
 
 /**
@@ -583,16 +637,19 @@ function flushTransitions(): void {
  * @returns {void}
  */
 function cleanupSources(computation: ComputationNode): void {
+  const debug = isDevtoolsEnabled();
   computation.sources.forEach((source) => {
     source.observers?.delete(computation);
-    updateSource(source);
-    emit('dependency:remove', {
-      source: sourceSummary(source),
-      computation: computationSummary(computation),
-    });
+    if (debug) {
+      updateSource(source);
+      emit('dependency:remove', {
+        source: sourceSummary(source),
+        computation: computationSummary(computation),
+      });
+    }
   });
   computation.sources.clear();
-  updateComputation(computation);
+  if (debug) updateComputation(computation);
 }
 
 /**
@@ -666,6 +723,7 @@ function disposeComputation(computation: any): void {
   computation.queued = false;
   EFFECT_QUEUE.delete(computation);
   TRANSITION_QUEUE.delete(computation);
+  MEMO_QUEUE.delete(computation);
 
   if (computation.sources) cleanupSources(computation);
 
@@ -710,11 +768,13 @@ function runComputation(computation: ComputationNode): any {
     computation.value = next;
     computation.initialized = true;
     computation.state = CLEAN;
-    updateComputation(computation);
-    emit('computation:run', {
-      computation: computationSummary(computation),
-      ownerPath: ownerPath(computation),
-    });
+    if (isDevtoolsEnabled()) {
+      updateComputation(computation);
+      emit('computation:run', {
+        computation: computationSummary(computation),
+        ownerPath: ownerPath(computation),
+      });
+    }
     return next;
   } catch (error) {
     computation.state = CLEAN;
@@ -769,7 +829,19 @@ function runEffect(computation: ComputationNode): void {
  * @returns {*} memo 的当前缓存值。
  */
 function runMemo(computation: ComputationNode): any {
-  if (computation.state === CLEAN) return computation.value;
+  if (computation.disposed || computation.state === CLEAN)
+    return computation.value;
+
+  if (computation.state === CHECK) {
+    for (const source of computation.sources) {
+      if (source.sourceType === 'memo') runMemo(source as ComputationNode);
+      if (computation.state !== CHECK) break;
+    }
+    if (computation.state === CHECK) {
+      computation.state = CLEAN;
+      return computation.value;
+    }
+  }
   const previous = computation.value;
   const hadValue = computation.initialized;
   const next = runComputation(computation);
@@ -812,13 +884,16 @@ export function createSignal<T = any>(
 
     const previous = value;
     value = nextValue;
-    updateSource(signal);
-    emit('source:update', {
-      source: sourceSummary(signal),
-      previous,
-      next: nextValue,
-    });
+    if (isDevtoolsEnabled()) {
+      updateSource(signal);
+      emit('source:update', {
+        source: sourceSummary(signal),
+        previous,
+        next: nextValue,
+      });
+    }
     notifySource(signal);
+    if (batchDepth === 0) flushMemos();
     return value;
   }
 
@@ -863,26 +938,15 @@ export function createEffect(
   if (options.defer) {
     scheduleComputation(computation);
   } else {
-    runEffect(computation);
+    try {
+      runEffect(computation);
+    } catch (error) {
+      disposeComputation(computation);
+      throw error;
+    }
   }
 
   return computation;
-}
-
-/**
- * 创建计算型副作用。
- *
- * 这是 createEffect 的语义别名，适合表达只用于计算同步的 effect。
- *
- * @param {Function} fn - 计算函数。
- * @param {Object} [options={}] - 计算配置。
- * @returns {Object} 可 dispose 的计算节点。
- */
-export function createComputed(
-  fn: (value?: any) => any,
-  options: EffectOptions = {}
-): Computation {
-  return createEffect(fn, options);
 }
 
 /**
@@ -897,24 +961,18 @@ export function createComputed(
  */
 export function createMemo<T>(
   fn: (previous?: T) => T,
-  options?: MemoOptions<T>
-): MemoAccessor<T>;
-export function createMemo<T>(
-  fn: (previous?: T) => T,
-  initial: T,
-  options?: MemoOptions<T>
-): MemoAccessor<T>;
-export function createMemo<T = any>(
-  fn: (previous?: T) => T,
   initial?: T | MemoOptions<T>,
   options: MemoOptions<T> = {}
 ): MemoAccessor<T> {
   if (
+    arguments.length === 2 &&
     initial &&
     typeof initial === 'object' &&
     !Array.isArray(initial) &&
     (Object.prototype.hasOwnProperty.call(initial, 'equals') ||
-      Object.prototype.hasOwnProperty.call(initial, 'defer'))
+      Object.prototype.hasOwnProperty.call(initial, 'defer') ||
+      Object.prototype.hasOwnProperty.call(initial, 'name') ||
+      Object.prototype.hasOwnProperty.call(initial, 'debugName'))
   ) {
     options = initial as MemoOptions<T>;
     initial = undefined;
@@ -927,10 +985,17 @@ export function createMemo<T = any>(
     name: debugName(options),
   });
 
-  if (!options.defer) runMemo(computation);
+  if (!options.defer) {
+    try {
+      runMemo(computation);
+    } catch (error) {
+      disposeComputation(computation);
+      throw error;
+    }
+  }
 
   function read(): T {
-    if (computation.state === STALE) runMemo(computation);
+    if (computation.state !== CLEAN) runMemo(computation);
     trackSource(computation);
     return computation.value;
   }
@@ -952,39 +1017,23 @@ export function createMemo<T = any>(
  * @param {boolean} [options.defer=false] - 是否跳过首次回调。
  * @returns {Object} 底层 effect 计算节点。
  */
-export function createWatch<T>(
-  source: Accessor<T>,
-  fn: (next: T, previous: T | undefined) => void,
-  options?: EffectOptions
-): Computation;
-export function createWatch<T extends readonly Accessor<any>[]>(
-  source: readonly [...T],
+export function createWatch<const Source>(
+  source: Source,
   fn: (
-    next: AccessorValues<T>,
-    previous: AccessorValues<T> | undefined
+    next: WatchValue<Source>,
+    previous: WatchValue<Source> | undefined
   ) => void,
-  options?: EffectOptions
-): Computation;
-export function createWatch<T>(
-  source: MaybeAccessor<T>,
-  fn: (next: T, previous: T | undefined) => void,
-  options?: EffectOptions
-): Computation;
-export function createWatch(
-  source: any,
-  fn: (next: any, previous: any) => void,
   options: EffectOptions = {}
 ): Computation {
-  const sources: MaybeAccessor<unknown>[] = Array.isArray(source)
-    ? [...source]
-    : [source];
-  let previous: any;
+  const isTuple = Array.isArray(source);
+  const sources: MaybeAccessor<unknown>[] = isTuple ? [...source] : [source];
+  let previous: WatchValue<Source> | undefined;
   let initialized: boolean = false;
 
   return createEffect(
     () => {
       const values = sources.map((item) => access(item));
-      const next = sources.length === 1 ? values[0] : values;
+      const next = (isTuple ? values : values[0]) as WatchValue<Source>;
 
       if (!initialized) {
         initialized = true;
@@ -1037,8 +1086,12 @@ export function batch<T = any>(fn: () => T): T {
   } finally {
     batchDepth--;
     if (batchDepth === 0) {
-      scheduleEffectFlush();
-      scheduleTransitionFlush();
+      try {
+        flushMemos();
+      } finally {
+        scheduleEffectFlush();
+        scheduleTransitionFlush();
+      }
     }
   }
 }
@@ -1088,9 +1141,11 @@ export function startTransition<T = any>(fn: () => T): T {
   try {
     return fn();
   } finally {
-    transitionDepth--;
-    if (transitionDepth === 0 && batchDepth === 0) {
-      scheduleTransitionFlush();
+    try {
+      if (transitionDepth === 1) flushMemos();
+    } finally {
+      transitionDepth--;
+      if (transitionDepth === 0 && batchDepth === 0) scheduleTransitionFlush();
     }
   }
 }
@@ -1106,18 +1161,6 @@ export function onCleanup<T extends () => void>(fn: T): T {
   }
   Owner.cleanups.push(fn);
   return fn;
-}
-
-/**
- * 注册销毁回调。
- *
- * 这是 onCleanup 的语义别名，用于表达资源释放意图。
- *
- * @param {Function} fn - 销毁回调。
- * @returns {Function} 原始回调。
- */
-export function onDispose<T extends () => void>(fn: T): T {
-  return onCleanup(fn);
 }
 
 /**
@@ -1153,7 +1196,13 @@ export function createScope<T = any>(
   run: <R = any>(fn: () => R) => R | undefined;
 } {
   const scope = createOwner(Owner, 'scope', debugName(options));
-  const result = runWithOwner(scope, () => fn?.());
+  let result: T | undefined;
+  try {
+    result = runWithOwner(scope, () => fn?.());
+  } catch (error) {
+    disposeOwner(scope);
+    throw error;
+  }
 
   return {
     result,
@@ -1180,7 +1229,13 @@ export function createRoot<T = any>(
 ): T extends void ? RootController : T {
   const root = createOwner(Owner, 'root', debugName(options));
   const dispose = () => disposeOwner(root);
-  const result = runWithOwner(root, () => fn?.(dispose));
+  let result: T | undefined;
+  try {
+    result = runWithOwner(root, () => fn(dispose));
+  } catch (error) {
+    dispose();
+    throw error;
+  }
   const value =
     result === undefined
       ? { dispose, run: (cb: () => any) => runWithOwner(root, cb) }
@@ -1202,44 +1257,45 @@ export function createErrorBoundary(
   reset: () => void;
   dispose: () => void;
 } {
-  const [error, setError] = createSignal(null);
-  let scope: { dispose: () => void; run: (cb: () => any) => any } | null = null;
+  const [failure, setFailure] = createSignal<{ error: unknown } | null>(null);
+  const parent = Owner;
+  let boundary: OwnerNode | null = null;
+  let disposed = false;
 
   const setup = () => {
-    const parent = Owner;
-    const boundary = createOwner(parent, 'error-boundary');
-    boundary.errorHandler = (caught) => {
-      setError(caught);
+    const owner = createOwner(parent, 'error-boundary');
+    boundary = owner;
+    owner.errorHandler = (caught) => {
+      setFailure({ error: caught });
       emit('error-boundary:catch', {
-        owner: ownerSummary(boundary),
-        ownerPath: ownerPath(boundary),
+        owner: ownerSummary(owner),
+        ownerPath: ownerPath(owner),
         error: errorSummary(caught),
       });
     };
 
-    scope = {
-      dispose: () => disposeOwner(boundary),
-      run: (cb) => runWithOwner(boundary, cb),
-    };
-
-    runWithOwner(boundary, fn);
+    runWithOwner(owner, fn);
   };
 
   setup();
 
   return {
-    error,
+    error: () => failure()?.error ?? null,
     fallback,
-    hasError: () => error() !== null,
+    hasError: () => failure() !== null,
     reset() {
-      scope?.dispose();
-      setError(null);
-      setup();
+      if (disposed || parent?.disposed) return;
+      disposeOwner(boundary);
+      batch(() => {
+        setFailure(null);
+        setup();
+      });
     },
     dispose() {
-      scope?.dispose();
-      scope = null;
-      setError(null);
+      disposed = true;
+      disposeOwner(boundary);
+      boundary = null;
+      setFailure(null);
     },
   };
 }

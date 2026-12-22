@@ -48,23 +48,6 @@ createEffect(() => {
 
 - 不要在 effect 里无条件修改自己读取的状态。
 
-### createComputed
-
-一句话：`createEffect` 的语义别名，用来表达“派生副作用”。
-
-```js
-createComputed(() => {
-  console.log(store.total);
-});
-```
-
-适合：
-
-- 你想强调这段逻辑是由响应式状态推导触发的副作用。
-- 代码组织上希望和普通 effect 区分语义。
-
-提示：行为上可以按 `createEffect` 理解。
-
 ### createMemo
 
 一句话：根据其他状态算出一个新值。
@@ -261,7 +244,7 @@ scope.dispose();
 - 工具函数内部管理生命周期。
 - 第三方插件封装。
 
-### onCleanup / onDispose
+### onCleanup
 
 一句话：在 effect 重跑前或 owner 销毁时清理资源。
 
@@ -382,14 +365,14 @@ const payload = snapshot(state);
 - 保存到本地。
 - 控制台调试。
 
-## DOM 和 JSX
+## DOM 和模板
 
 ### render
 
 一句话：把 UI 渲染到页面容器中。
 
 ```js
-const dispose = render(() => jsx`<div>Hello</div>`, app);
+const dispose = render(() => t`<div>Hello</div>`, app);
 
 dispose();
 ```
@@ -400,12 +383,12 @@ dispose();
 - 挂载弹窗。
 - 局部增强老项目 DOM。
 
-### jsx`` tagged template
+### t`` tagged template
 
 一句话：无构建环境下，用接近 HTML 的方式写 DOM。
 
 ```js
-jsx`
+t`
   <button onClick=${handleClick}>
     ${() => count()}
   </button>
@@ -418,39 +401,18 @@ jsx`
 - 教学和小项目。
 - 不想配置 JSX 编译的页面。
 
-### jsx() / h()
+### t() / h()
 
 一句话：用函数调用创建 DOM。
 
 ```js
-jsx('button', {
-  onClick: handleClick,
-  children: () => count(),
-});
+t('button', { onClick: handleClick }, () => count());
 ```
 
 适合：
 
 - 工具函数封装。
-- JSX 编译产物。
 - 动态决定标签名。
-
-### createElement / jsxs / jsxDEV
-
-一句话：给 JSX 编译器使用的运行时别名。
-
-```js
-const node = createElement('button', {
-  children: '保存',
-});
-```
-
-适合：
-
-- 构建工具把 JSX 编译为函数调用。
-- 兼容 automatic runtime 或开发环境 JSX 转换。
-
-提示：手写教程和无构建场景优先使用 `jsx``...```。
 
 ### insert
 
@@ -494,7 +456,7 @@ bindShow(panel, () => state.open);
 bindIf(
   anchor,
   () => state.open,
-  () => jsx`<div>内容</div>`
+  () => t`<div>内容</div>`
 );
 ```
 
@@ -554,13 +516,12 @@ const node = html('<strong>提示</strong>');
 
 ```js
 Fragment({
-  children: [jsx`<span>A</span>`, jsx`<span>B</span>`],
+  children: [t`<span>A</span>`, t`<span>B</span>`],
 });
 ```
 
 适合：
 
-- JSX 编译器输出。
 - 手写代码中需要返回多个同级节点。
 
 ### Show
@@ -570,8 +531,8 @@ Fragment({
 ```js
 Show({
   when: () => state.open,
-  fallback: jsx`<span>关闭</span>`,
-  children: jsx`<span>打开</span>`,
+  fallback: t`<span>关闭</span>`,
+  children: t`<span>打开</span>`,
 });
 ```
 
@@ -590,8 +551,8 @@ Show({
 For({
   each: () => state.rows,
   key: (row) => row.id,
-  fallback: jsx`<div>暂无数据</div>`,
-  children: (row, index) => jsx`
+  fallback: t`<div>暂无数据</div>`,
+  children: (row, index) => t`
     <div>${() => index() + 1}. ${() => row().name}</div>
   `,
 });
@@ -663,9 +624,9 @@ const [user] = createResource(fetchUser, {
 const content = createSuspense(
   () => {
     const currentUser = user();
-    return jsx`<div>${currentUser.name}</div>`;
+    return t`<div>${currentUser.name}</div>`;
   },
-  jsx`<div>Loading...</div>`
+  t`<div>Loading...</div>`
 );
 
 render(() => content(), app);
@@ -721,7 +682,7 @@ const boundary = createErrorBoundary(() => {
 2. `createEffect`
 3. `createMemo`
 4. `render`
-5. `jsx``...```
+5. `t``...```
 6. `createDeepStore`
 7. `Show`
 8. `For`

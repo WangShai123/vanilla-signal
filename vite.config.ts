@@ -3,6 +3,7 @@ import type { OxfmtConfig } from 'vite-plus/fmt';
 import fmtConfig from './.oxfmtrc.json' with { type: 'json' };
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   pack: {
     entry: 'src/index.ts',
     outDir: 'dist',

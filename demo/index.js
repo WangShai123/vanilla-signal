@@ -14,9 +14,9 @@ import {
   createWatch,
   flushSync,
   insert,
-  jsx,
   render,
   startTransition,
+  t,
   untrack,
 } from '../dist/index.js';
 
@@ -69,16 +69,11 @@ class TestRunner {
   constructor() {
     this.tests = [];
     this.rows = new Map();
-    this.stats = {
-      pass: 0,
-      fail: 0,
-      pending: 0,
-    };
+    this.running = false;
   }
 
   add(name, detail, fn) {
     this.tests.push({ name, detail, fn, status: 'pending', error: null });
-    this.stats.pending++;
   }
 
   mount(container) {
@@ -106,56 +101,78 @@ class TestRunner {
   }
 
   setStatus(test, status, message = '') {
-    if (test.status !== status) {
-      this.stats[test.status]--;
-      this.stats[status]++;
-      test.status = status;
-    }
-
+    test.status = status;
     const row = this.rows.get(test);
     const badge = row.querySelector('.badge');
     const detail = row.querySelector('.test-detail');
     badge.className = `badge ${status}`;
     badge.textContent = status.toUpperCase();
-    if (message) detail.textContent = message;
+    detail.textContent = message || test.detail;
     this.updateStats();
   }
 
   updateStats() {
+    const stats = { pass: 0, fail: 0, pending: 0, running: 0 };
+    for (const test of this.tests) stats[test.status]++;
+
     document.getElementById('stat-total').textContent = this.tests.length;
-    document.getElementById('stat-pass').textContent = this.stats.pass;
-    document.getElementById('stat-fail').textContent = this.stats.fail;
-    document.getElementById('stat-pending').textContent = this.stats.pending;
+    document.getElementById('stat-pass').textContent = stats.pass;
+    document.getElementById('stat-fail').textContent = stats.fail;
+    document.getElementById('stat-pending').textContent = stats.pending;
+
+    let state = 'idle';
+    if (this.running) state = 'running';
+    else if (stats.fail) state = 'fail';
+    else if (!stats.pending) state = 'pass';
+    const badge = document.getElementById('run-state');
+    badge.textContent = state.toUpperCase();
+    badge.className = `badge ${state}`;
+    document.getElementById('run-all').disabled = this.running;
+    for (const row of this.rows.values()) {
+      row.querySelector('button').disabled = this.running;
+    }
   }
 
-  async runOne(index) {
-    const test = this.tests[index];
+  async runTest(test) {
+    test.error = null;
     this.setStatus(test, 'running');
+    let dispose;
 
     try {
-      await test.fn();
+      await createRoot((disposeRoot) => {
+        dispose = disposeRoot;
+        return test.fn();
+      });
       this.setStatus(test, 'pass', test.detail);
       log(`PASS ${test.name}`);
     } catch (error) {
       test.error = error;
-      this.setStatus(test, 'fail', error.message);
-      log(`FAIL ${test.name}: ${error.message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      this.setStatus(test, 'fail', message);
+      log(`FAIL ${test.name}: ${message}`);
       console.error(error);
+    } finally {
+      dispose?.();
     }
   }
 
-  async runAll() {
-    document.getElementById('run-state').textContent = 'RUNNING';
-    document.getElementById('run-state').className = 'badge running';
-
-    for (let i = 0; i < this.tests.length; i++) {
-      await this.runOne(i);
+  async run(tests) {
+    if (this.running) return;
+    this.running = true;
+    try {
+      for (const test of tests) await this.runTest(test);
+    } finally {
+      this.running = false;
+      this.updateStats();
     }
+  }
 
-    const failed = this.tests.some((test) => test.status === 'fail');
-    document.getElementById('run-state').textContent = failed ? 'FAIL' : 'PASS';
-    document.getElementById('run-state').className =
-      `badge ${failed ? 'fail' : 'pass'}`;
+  runOne(index) {
+    return this.run([this.tests[index]]);
+  }
+
+  runAll() {
+    return this.run(this.tests);
   }
 }
 
@@ -304,27 +321,33 @@ runner.add(
 
 runner.add('createStore shallow', '浅层 store 只追踪直接属性。', async () => {
   const store = createStore({ name: 'Alice', profile: { city: 'Beijing' } });
-  let nameRuns = 0;
-  let profileRuns = 0;
+  const names = [];
+  const cities = [];
 
   createEffect(() => {
-    nameRuns++;
+    names.push(store.name);
   });
 
   createEffect(() => {
-    profileRuns++;
+    cities.push(store.profile.city);
   });
 
   store.name = 'Bob';
   await tick();
-  equal(nameRuns, 2, 'direct property should be reactive');
-  const before = profileRuns;
+  equal(names.join(','), 'Alice,Bob', 'direct property should be reactive');
   store.profile.city = 'Shanghai';
   await tick();
   equal(
-    profileRuns,
-    before,
+    cities.join(','),
+    'Beijing',
     'nested mutation should not trigger shallow store'
+  );
+  store.profile = { city: 'Chengdu' };
+  await tick();
+  equal(
+    cities.join(','),
+    'Beijing,Chengdu',
+    'replacing the profile should rerun its readers'
   );
 });
 
@@ -339,13 +362,13 @@ runner.add(
       ],
     });
 
-    let firstRuns = 0;
+    let firstId;
     const totalStock = createMemo(() => {
       return state.rows.reduce((sum, row) => sum + row.stock, 0);
     });
 
     createEffect(() => {
-      firstRuns++;
+      firstId = state.rows[0].id;
     });
 
     equal(totalStock(), 10, 'initial total should be correct');
@@ -361,10 +384,10 @@ runner.add(
     });
     await tick();
     equal(totalStock(), 14, 'push should update length and iteration');
-    const firstBeforeSort = firstRuns;
+    equal(firstId, 'red-s', 'first index should still read the original row');
     state.rows.sort((left, right) => left.stock - right.stock);
     await tick();
-    assert(firstRuns > firstBeforeSort, 'sort should notify index readers');
+    equal(firstId, 'green-l', 'sort should notify index readers');
     equal(state.rows[0].id, 'green-l', 'sort should mutate array order');
   }
 );
@@ -415,8 +438,8 @@ runner.add(
       dynamic,
       Show({
         when: visible,
-        fallback: jsx`<span>hidden</span>`,
-        children: jsx`<strong>visible</strong>`,
+        fallback: t`<span>hidden</span>`,
+        children: t`<strong>visible</strong>`,
       })
     );
 
@@ -622,25 +645,17 @@ runner.add(
   }
 );
 
-runner.add(
-  'JSX runtime factory',
-  'h/jsx 运行时支持动态 props、children 和事件。',
-  async () => {
-    const [count, setCount] = createSignal(0);
-    const view = jsx`<button class=${() => (count() >= 2 ? 'hot' : 'cold')} onClick=${() => setCount((value) => value + 1)}>${() => `count ${count()}`}</button>`;
+runner.add('Tagged templates', 't 支持动态属性、子节点和事件。', async () => {
+  const [count, setCount] = createSignal(0);
+  const view = t`<button class=${() => (count() >= 2 ? 'hot' : 'cold')} onClick=${() => setCount((value) => value + 1)}>${() => `count ${count()}`}</button>`;
 
-    equal(view.textContent, 'count 0', 'dynamic child should render');
-    view.click();
-    view.click();
-    await tick();
-    equal(
-      view.textContent,
-      'count 2',
-      'event should update signal-backed child'
-    );
-    equal(view.className, 'hot', 'dynamic prop should update');
-  }
-);
+  equal(view.textContent, 'count 0', 'dynamic child should render');
+  view.click();
+  view.click();
+  await tick();
+  equal(view.textContent, 'count 2', 'event should update signal-backed child');
+  equal(view.className, 'hot', 'dynamic prop should update');
+});
 
 runner.add('For component', 'For 组件基于 bindList 渲染数组。', async () => {
   const [items, setItems] = createSignal(['one', 'two']);
@@ -650,7 +665,7 @@ runner.add('For component', 'For 组件基于 bindList 渲染数组。', async (
     container,
     For({
       each: items,
-      children: (item) => jsx`<span>${item}</span>`,
+      children: (item) => t`<span>${item}</span>`,
     })
   );
 
@@ -748,16 +763,27 @@ runner.add(
   '低优先级队列异步刷新，最终状态一致。',
   async () => {
     const [value, setValue] = createSignal(0);
-    let seen = 0;
-    createEffect(() => {
-      seen = value();
+    let seen;
+    let effect;
+    let timeout;
+    const flushed = new Promise((resolve, reject) => {
+      timeout = setTimeout(
+        () => reject(new Error('transition did not flush')),
+        1000
+      );
+      effect = createEffect(() => {
+        seen = value();
+        if (seen === 5) resolve();
+      });
     });
-
-    startTransition(() => {
-      setValue(5);
-    });
-    await sleep(20);
-    equal(seen, 5, 'transition update should eventually flush');
+    try {
+      startTransition(() => setValue(5));
+      equal(seen, 0, 'transition effect should wait for the idle queue');
+      await flushed;
+    } finally {
+      clearTimeout(timeout);
+      effect.dispose();
+    }
   }
 );
 
@@ -822,7 +848,7 @@ function mountSkuDemo() {
         `总库存 ${totalStock()} / 低库存 ${lowStock()} / 货值 ${totalValue()}`
     );
 
-    const table = jsx`
+    const table = t`
       <table class="sku-table">
         <thead>
           <tr>
@@ -845,7 +871,7 @@ function mountSkuDemo() {
       anchor,
       () => skuState.rows,
       (row) => {
-        const tr = jsx`
+        const tr = t`
           <tr>
             <td>
               <div class="sku-name">${row.name}</div>
@@ -880,13 +906,17 @@ function mountSkuDemo() {
   });
 }
 
-function mountJsxDemo() {
-  const host = document.getElementById('jsx-demo');
+function mountTemplateDemo() {
+  const host = document.getElementById('template-demo');
   const [count, setCount] = createSignal(0);
   const doubled = createMemo(() => count() * 2);
 
-  render(
-    () => jsx`
+  render(() => {
+    bindText(
+      document.getElementById('template-count'),
+      () => `count ${count()}`
+    );
+    return t`
     <section>
       <h3>${() => `count ${count()}`}</h3>
       <div class="preview-row">
@@ -896,53 +926,46 @@ function mountJsxDemo() {
         <span class=${() => (count() % 2 ? 'chip low' : 'chip ok')}>${() => (count() % 2 ? 'odd' : 'even')}</span>
       </div>
     </section>
-  `,
-    host
-  );
-
-  bindText(document.getElementById('jsx-count'), () => `count ${count()}`);
+    `;
+  }, host);
 }
 
 function mountQueryDemo() {
   const host = document.getElementById('query-demo');
-  let failNext = false;
-  const [rows, controls] = createResource(
-    async () => {
+  render(() => {
+    let failNext = false;
+    const [rows, controls] = createResource(async () => {
+      const fail = failNext;
+      failNext = false;
       await sleep(700);
-      if (failNext) {
-        failNext = false;
-        throw new Error('模拟接口失败');
-      }
+      if (fail) throw new Error('模拟接口失败');
       return [
         { id: 'order-101', title: 'Black / S', stock: 12 },
         { id: 'order-102', title: 'Green / L', stock: 7 },
       ];
-    },
-    { initialValue: [] }
-  );
-  const { state } = controls;
+    });
+    const { state } = controls;
 
-  bindText(document.getElementById('query-state'), () => {
-    if (state.loading) return 'loading';
-    if (state.error) return 'error';
-    if (state.isStale) return 'stale';
-    return 'success';
-  });
+    bindText(document.getElementById('query-state'), () => {
+      if (state.loading) return 'loading';
+      if (state.error) return 'error';
+      if (state.isStale) return 'stale';
+      return 'success';
+    });
 
-  render(
-    () => jsx`
+    return t`
     <section>
       ${() =>
         state.loading && !rows()?.length
-          ? jsx`<div class="notice">Loading skeleton: 正在请求 SKU 库存...</div>`
+          ? t`<div class="notice">Loading skeleton: 正在请求 SKU 库存...</div>`
           : state.error
-            ? jsx`
+            ? t`
             <div class="notice">
               请求失败：${() => state.error?.message || ''}
               <button onClick=${() => controls.reload().catch(() => undefined)}>重试</button>
             </div>
           `
-            : jsx`
+            : t`
             <div>
               <div class="preview-row">
                 <span class="chip">rows ${() => rows()?.length || 0}</span>
@@ -952,13 +975,12 @@ function mountQueryDemo() {
                   void controls.reload().catch(() => undefined);
                 }}>模拟失败</button>
               </div>
-              <div>${() => (rows() || []).map((item) => jsx`<span class="chip">${item.title}: ${item.stock}</span>`)}</div>
+              <div>${() => (rows() || []).map((item) => t`<span class="chip">${item.title}: ${item.stock}</span>`)}</div>
             </div>
           `}
     </section>
-  `,
-    host
-  );
+    `;
+  }, host);
 }
 
 document
@@ -992,6 +1014,6 @@ document.getElementById('discount').addEventListener('click', () => {
 
 runner.mount(document.getElementById('test-list'));
 mountSkuDemo();
-mountJsxDemo();
+mountTemplateDemo();
 mountQueryDemo();
 void runner.runAll();

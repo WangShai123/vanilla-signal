@@ -9,7 +9,9 @@ export type {
   ElementProps,
   Equality,
   ForProps,
+  LazyProps,
   ListOptions,
+  LoadingProps,
   MaybeAccessor,
   MemoAccessor,
   MemoOptions,
@@ -35,13 +37,12 @@ export type {
   SignalTuple,
   StoreOptions,
   UnwrapStore,
-} from './types/public';
+} from '@signal-types/public';
 
 export {
   access,
   batch,
   catchError,
-  createComputed,
   createEffect,
   createErrorBoundary,
   createMemo,
@@ -53,11 +54,10 @@ export {
   flushSync,
   getOwner,
   onCleanup,
-  onDispose,
   onMount,
   startTransition,
   untrack,
-} from './core/runtime';
+} from '@core';
 export {
   createDeepStore,
   createReadonly,
@@ -69,10 +69,10 @@ export {
   snapshot,
   storeVersion,
   unwrap,
-} from './store/proxy';
-export { createResource } from './async/resource';
-export { createSuspense } from './async/suspense';
-export { insert, render } from './dom/insert';
+} from '@store';
+export { createResource } from '@async/resource';
+export { createSuspense } from '@async/suspense';
+export { insert, render } from '@dom/insert';
 export {
   bindAttr,
   bindClass,
@@ -80,15 +80,13 @@ export {
   bindShow,
   bindStyle,
   bindText,
-} from './dom/bindings';
-export { bindList, createCompositeKey, createListKey } from './dom/list';
-export { For, Show } from './dom/control-flow';
-export { createElement, Fragment, h, jsx, jsxDEV, jsxs } from './jsx/runtime';
-export { html } from './jsx/template';
-export { createDebounced, createThrottled } from './utils/index';
-export type { DebouncedOptions, ThrottledOptions } from './utils/index';
-export {
-  emit,
-  getDevtoolsSnapshot,
-  snapshot as devtoolsSnapshot,
-} from './devtools/hook';
+} from '@dom/bindings';
+export { bindList, createCompositeKey, createListKey } from '@dom/list';
+export { For, Show } from '@dom/control-flow';
+export { Lazy } from '@dom/lazy';
+export { Loading } from '@dom/loading';
+export { Fragment, h, t } from '@template/runtime';
+export { html } from '@template/template';
+export { createDebounced, createThrottled } from '@utils';
+export type { DebouncedOptions, ThrottledOptions } from '@utils';
+export { emit, getDevtoolsSnapshot } from '@devtools';

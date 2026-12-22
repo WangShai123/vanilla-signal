@@ -1,4 +1,4 @@
-import { access, createEffect, isAccessor, onCleanup } from '../core/runtime';
+import { access, createEffect, isAccessor, onCleanup } from '@core';
 
 // 需要使用 SVG 命名空间创建的标签集合。
 export const SVG_TAGS = new Set<string>([

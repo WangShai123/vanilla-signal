@@ -2,7 +2,7 @@ import type {
   ComputationNode,
   OwnerNode,
   ReactiveSource,
-} from '../types/internal';
+} from '@signal-types/internal';
 import type {
   SignalDevtoolsEvent,
   SignalDevtoolsHook,
@@ -11,7 +11,7 @@ import type {
   SignalGraphSnapshot,
   SignalGraphSourceNode,
   SignalGraphTrigger,
-} from '../types/public';
+} from '@signal-types/public';
 
 declare global {
   interface Window {
@@ -19,9 +19,10 @@ declare global {
   }
 }
 
-const sources = new Map<number, ReactiveSource>();
-const computations = new Map<number, ComputationNode>();
-const owners = new Map<number, OwnerNode>();
+const sources = new Map<number, WeakRef<ReactiveSource>>();
+const computations = new Map<number, WeakRef<ComputationNode>>();
+const owners = new Map<number, WeakRef<OwnerNode>>();
+const collect = new FinalizationRegistry<() => void>((remove) => remove());
 
 let sourceId = 0;
 let ownerId = 0;
@@ -53,6 +54,28 @@ export function nextStoreId(): number {
 
 function bump(): void {
   version++;
+}
+
+function remember<T extends object>(
+  index: Map<number, WeakRef<T>>,
+  id: number,
+  node: T
+): void {
+  if (!index.has(id)) {
+    index.set(id, new WeakRef(node));
+    collect.register(node, () => {
+      index.delete(id);
+      bump();
+    });
+  }
+  bump();
+}
+
+function liveNodes<T extends object>(index: Map<number, WeakRef<T>>): T[] {
+  return Array.from(index.values()).flatMap((reference) => {
+    const node = reference.deref();
+    return node ? [node] : [];
+  });
 }
 
 function eventOf(
@@ -87,54 +110,55 @@ export function emit(
 
 export function registerSource(source: ReactiveSource): void {
   if (!source.sourceId) source.sourceId = nextSourceId();
-  sources.set(source.sourceId, source);
-  bump();
+  if (!isDevtoolsEnabled()) return;
+  updateSource(source);
   emit('source:create', { source: sourceSummary(source) });
 }
 
 export function updateSource(source: ReactiveSource): void {
-  if (!source.sourceId) return;
-  sources.set(source.sourceId, source);
-  bump();
+  if (!source.sourceId || source.disposed || !isDevtoolsEnabled()) return;
+  remember(sources, source.sourceId, source);
 }
 
 export function disposeSource(source: ReactiveSource): void {
   source.disposed = true;
-  updateSource(source);
-  emit('source:dispose', { source: sourceSummary(source) });
+  if (source.sourceId && sources.delete(source.sourceId)) bump();
+  if (isDevtoolsEnabled())
+    emit('source:dispose', { source: sourceSummary(source) });
 }
 
 export function registerOwner(owner: OwnerNode): void {
-  owners.set(owner.ownerId, owner);
-  bump();
+  if (!isDevtoolsEnabled()) return;
+  updateOwner(owner);
   emit('owner:create', { owner: ownerSummary(owner) });
 }
 
 export function updateOwner(owner: OwnerNode): void {
-  owners.set(owner.ownerId, owner);
-  bump();
+  if (owner.disposed || !isDevtoolsEnabled()) return;
+  remember(owners, owner.ownerId, owner);
 }
 
 export function disposeOwnerNode(owner: OwnerNode): void {
-  owners.set(owner.ownerId, owner);
-  bump();
-  emit('owner:dispose', { owner: ownerSummary(owner) });
+  if (owners.delete(owner.ownerId)) bump();
+  if (isDevtoolsEnabled())
+    emit('owner:dispose', { owner: ownerSummary(owner) });
 }
 
 export function registerComputation(computation: ComputationNode): void {
-  computations.set(computation.id, computation);
-  bump();
+  if (!isDevtoolsEnabled()) return;
+  updateComputation(computation);
   emit('computation:create', { computation: computationSummary(computation) });
 }
 
 export function updateComputation(computation: ComputationNode): void {
-  computations.set(computation.id, computation);
-  bump();
+  if (computation.disposed || !isDevtoolsEnabled()) return;
+  remember(computations, computation.id, computation);
 }
 
 export function disposeComputationNode(computation: ComputationNode): void {
-  computations.set(computation.id, computation);
-  bump();
+  if (computations.delete(computation.id)) bump();
+  disposeOwnerNode(computation);
+  if (!isDevtoolsEnabled()) return;
   emit('computation:dispose', {
     computation: computationSummary(computation),
     ownerPath: ownerPath(computation),
@@ -220,11 +244,9 @@ export function errorSummary(error: unknown): Record<string, unknown> {
 }
 
 export function getDevtoolsSnapshot(): SignalGraphSnapshot {
-  const sourceNodes = Array.from(sources.values()).map(sourceSummary);
-  const computationNodes = Array.from(computations.values()).map(
-    computationSummary
-  );
-  const ownerNodes = Array.from(owners.values()).map(ownerSummary);
+  const sourceNodes = liveNodes(sources).map(sourceSummary);
+  const computationNodes = liveNodes(computations).map(computationSummary);
+  const ownerNodes = liveNodes(owners).map(ownerSummary);
   const dependencies = computationNodes.flatMap((computation) =>
     computation.sources.map((sourceId) => ({
       sourceId,
@@ -240,5 +262,3 @@ export function getDevtoolsSnapshot(): SignalGraphSnapshot {
     dependencies,
   };
 }
-
-export const snapshot = getDevtoolsSnapshot;

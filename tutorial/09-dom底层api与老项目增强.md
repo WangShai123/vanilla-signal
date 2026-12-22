@@ -4,7 +4,7 @@
 
 这一集讲 `vanillaSignal` 的底层 DOM API。
 
-这些 API 不一定比 `jsx`...` 更常用，但在老项目改造、局部增强、工具封装时很有价值：
+这些 API 不一定比 `t`...` 更常用，但在老项目改造、局部增强、工具封装时很有价值：
 
 - `insert`
 - `bindText`
@@ -21,7 +21,7 @@
 
 ## 开场口播
 
-前面我们主要用 `render` 和 `jsx`...` 写新 UI。
+前面我们主要用 `render` 和 `t`...` 写新 UI。
 
 但真实工作中，经常不是从零写页面。
 
@@ -171,7 +171,7 @@ host.append(anchor);
 const cleanup = bindIf(
   anchor,
   () => state.open,
-  () => jsx`
+  () => t`
     <section>
       <h2>设置面板</h2>
       <button onClick=${() => {
@@ -213,7 +213,7 @@ list.append(anchor);
 bindList(
   anchor,
   () => state.todos,
-  (todo, index, todoAccessor) => jsx`
+  (todo, index, todoAccessor) => t`
     <li>
       <span>${() => index() + 1}.</span>
       <span>${() => todoAccessor().title}</span>
@@ -221,7 +221,7 @@ bindList(
   `,
   {
     key: (todo) => todo.id,
-    fallback: jsx`<li>暂无任务</li>`,
+    fallback: t`<li>暂无任务</li>`,
   }
 );
 ```
@@ -298,13 +298,13 @@ document.body.append(node);
 
 ```js
 const nodes = Fragment({
-  children: [jsx`<span>左侧</span>`, jsx`<span>右侧</span>`],
+  children: [t`<span>左侧</span>`, t`<span>右侧</span>`],
 });
 ```
 
 ### 讲解
 
-`Fragment` 通常由 JSX 编译器使用。
+`Fragment` 可以将一组子节点作为一个渲染值传递。
 
 在手写代码里，它可以用来返回多个同级节点，而不额外包一层 div。
 
@@ -358,7 +358,7 @@ bindClass(root, 'is-hot', () => count() > 10);
 
 这一集我们学会了：
 
-- 新 UI 优先用 `render` 和 `jsx`...`。
+- 新 UI 优先用 `render` 和 `t`...`。
 - 老 DOM 局部增强可以用 `bindText`、`bindAttr`、`bindClass` 等 API。
 - 条件块用 `bindIf`。
 - 底层列表用 `bindList`。

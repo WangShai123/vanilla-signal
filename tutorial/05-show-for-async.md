@@ -27,12 +27,12 @@
 ### 代码
 
 ```js
-const { createSignal, Show, render, jsx } = vanillaSignal;
+const { createSignal, Show, render, t } = vanillaSignal;
 
 const [loggedIn, setLoggedIn] = createSignal(false);
 
 render(
-  () => jsx`
+  () => t`
     <section>
       <button onClick=${() => setLoggedIn((value) => !value)}>
         切换登录状态
@@ -40,8 +40,8 @@ render(
 
       ${Show({
         when: loggedIn,
-        fallback: jsx`<p>请先登录</p>`,
-        children: jsx`<p>欢迎回来</p>`,
+        fallback: t`<p>请先登录</p>`,
+        children: t`<p>欢迎回来</p>`,
       })}
     </section>
   `,
@@ -68,8 +68,8 @@ const [user, setUser] = createSignal(null);
 
 Show({
   when: user,
-  fallback: jsx`<p>未登录</p>`,
-  children: (currentUser) => jsx`
+  fallback: t`<p>未登录</p>`,
+  children: (currentUser) => t`
     <p>${currentUser.name}，你好</p>
   `,
 });
@@ -88,7 +88,7 @@ Show({
 ### 代码
 
 ```js
-const { createDeepStore, For, render, jsx } = vanillaSignal;
+const { createDeepStore, For, render, t } = vanillaSignal;
 
 const state = createDeepStore({
   todos: [
@@ -98,13 +98,13 @@ const state = createDeepStore({
 });
 
 render(
-  () => jsx`
+  () => t`
     <ul>
       ${For({
         each: () => state.todos,
         key: (todo) => todo.id,
-        fallback: jsx`<li>暂无任务</li>`,
-        children: (todo, index) => jsx`
+        fallback: t`<li>暂无任务</li>`,
+        children: (todo, index) => t`
           <li>
             <span>${() => index() + 1}.</span>
             <input
@@ -150,8 +150,8 @@ render(
 For({
   each: () => state.todos,
   key: (todo) => todo.id,
-  fallback: jsx`<li class="empty">暂无任务</li>`,
-  children: (todo) => jsx`<li>${() => todo().title}</li>`,
+  fallback: t`<li class="empty">暂无任务</li>`,
+  children: (todo) => t`<li>${() => todo().title}</li>`,
 });
 ```
 
@@ -168,7 +168,7 @@ For({
 ### 代码
 
 ```js
-const { createResource, render, jsx } = vanillaSignal;
+const { createResource, render, t } = vanillaSignal;
 
 const [user, { state, reload }] = createResource(async () => {
   const response = await fetch('/api/user');
@@ -177,19 +177,19 @@ const [user, { state, reload }] = createResource(async () => {
 });
 
 render(
-  () => jsx`
+  () => t`
     <section>
       ${() =>
         state.loading
-          ? jsx`<p>加载中...</p>`
+          ? t`<p>加载中...</p>`
           : state.error
-            ? jsx`
+            ? t`
                 <div>
                   <p>${() => state.error.message}</p>
                   <button onClick=${reload}>重试</button>
                 </div>
               `
-            : jsx`<p>${() => user()?.name}</p>`}
+            : t`<p>${() => user()?.name}</p>`}
     </section>
   `,
   app
@@ -240,7 +240,7 @@ const [product, { state }] = createResource(id, async (currentId) => {
 ### 代码
 
 ```js
-const { createDeepStore, createResource, For, render, jsx } = vanillaSignal;
+const { createDeepStore, createResource, For, render, t } = vanillaSignal;
 
 const state = createDeepStore({
   keyword: '',
@@ -269,7 +269,7 @@ const [products, { state: resourceState, reload }] = createResource(
 
 ```js
 render(
-  () => jsx`
+  () => t`
     <section>
       <input
         placeholder="搜索商品"
@@ -281,9 +281,9 @@ render(
 
       ${() =>
         resourceState.loading
-          ? jsx`<p>搜索中...</p>`
+          ? t`<p>搜索中...</p>`
           : resourceState.error
-            ? jsx`
+            ? t`
                 <div>
                   <p>${() => resourceState.error.message}</p>
                   <button onClick=${() => reload().catch(() => undefined)}>
@@ -294,8 +294,8 @@ render(
             : For({
                 each: () => products() || [],
                 key: (item) => item.id,
-                fallback: jsx`<p>暂无结果</p>`,
-                children: (item) => jsx`
+                fallback: t`<p>暂无结果</p>`,
+                children: (item) => t`
                   <article>
                     <h3>${() => item().name}</h3>
                     <p>${() => `¥${item().price}`}</p>
@@ -350,7 +350,7 @@ key: (item) => item.id;
 ### 坑三：在 children 里忘记调用 item()
 
 ```js
-children: (item) => jsx`<div>${() => item().title}</div>`;
+children: (item) => t`<div>${() => item().title}</div>`;
 ```
 
 ## 本集结尾

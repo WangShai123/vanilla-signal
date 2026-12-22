@@ -189,7 +189,7 @@ createEffect(() => {
 <div id="app"></div>
 <script src="../dist/index.umd.js"></script>
 <script>
-  const { createSignal, createMemo, render, jsx } = vanillaSignal;
+  const { createSignal, createMemo, render, t } = vanillaSignal;
 
   const [count, setCount] = createSignal(0);
 
@@ -201,7 +201,7 @@ createEffect(() => {
   });
 
   render(
-    () => jsx`
+    () => t`
       <section>
         <h2>${() => `当前次数：${count()}`}</h2>
         <p>${label}</p>
@@ -265,4 +265,4 @@ const total = createMemo(() => price() * count());
 - `createEffect` 执行副作用。
 - `createMemo` 计算派生值。
 
-下一集我们会把这些状态真正渲染到页面上，学习 `render` 和 `jsx`...`。
+下一集我们会把这些状态真正渲染到页面上，学习 `render` 和 `t`...`。

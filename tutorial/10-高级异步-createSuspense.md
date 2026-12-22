@@ -257,13 +257,13 @@ const content = createSuspense(
   () => {
     const currentUser = user();
 
-    return jsx`
+    return t`
       <section>
         <h2>${currentUser.name}</h2>
       </section>
     `;
   },
-  jsx`<p>用户信息加载中...</p>`
+  t`<p>用户信息加载中...</p>`
 );
 
 render(() => content(), app);
@@ -291,9 +291,9 @@ Promise 完成后，它会触发重新计算，再显示真实内容。
 const content = createSuspense(
   () => {
     const currentUser = user();
-    return jsx`<div>${currentUser.name}</div>`;
+    return t`<div>${currentUser.name}</div>`;
   },
-  () => jsx`<div>${() => state.loadingText}</div>`
+  () => t`<div>${() => state.loadingText}</div>`
 );
 ```
 
@@ -314,8 +314,8 @@ fallback 可以是普通 DOM，也可以是 accessor。
 ```js
 ${() =>
   state.loading
-    ? jsx`<p>加载中...</p>`
-    : jsx`<p>${() => user().name}</p>`}
+    ? t`<p>加载中...</p>`
+    : t`<p>${() => user().name}</p>`}
 ```
 
 Suspense 写法是让读取过程自己抛 Promise，然后外层捕获：
@@ -324,9 +324,9 @@ Suspense 写法是让读取过程自己抛 Promise，然后外层捕获：
 const content = createSuspense(
   () => {
     const currentUser = user();
-    return jsx`<p>${currentUser.name}</p>`;
+    return t`<p>${currentUser.name}</p>`;
   },
-  jsx`<p>加载中...</p>`
+  t`<p>加载中...</p>`
 );
 ```
 

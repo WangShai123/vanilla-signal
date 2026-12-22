@@ -58,7 +58,7 @@ state.user.profile.city = '上海';
 ### 代码
 
 ```js
-const { createDeepStore, createMemo, render, jsx } = vanillaSignal;
+const { createDeepStore, createMemo, render, t } = vanillaSignal;
 
 const form = createDeepStore({
   title: '',
@@ -72,7 +72,7 @@ const canSubmit = createMemo(() => {
 });
 
 render(
-  () => jsx`
+  () => t`
     <form>
       <label>
         商品名称
@@ -208,7 +208,7 @@ const lowStockCount = createMemo(() => {
 const { For } = vanillaSignal;
 
 render(
-  () => jsx`
+  () => t`
     <section>
       <header>
         <strong>${() => `总库存：${totalStock()}`}</strong>
@@ -228,7 +228,7 @@ render(
           ${For({
             each: () => state.rows,
             key: (row) => row.id,
-            children: (row) => jsx`
+            children: (row) => t`
               <tr>
                 <td>${() => row().name}</td>
                 <td>${() => `¥${row().price}`}</td>

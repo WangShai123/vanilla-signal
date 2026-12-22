@@ -1,11 +1,9 @@
-import {
-  access,
-  createEffect,
-  createSignal,
-  getOwner,
-  onCleanup,
-} from '../core/runtime';
-import type { Accessor, MaybeAccessor, SignalOptions } from '../types/public';
+import { access, createEffect, createSignal, getOwner, onCleanup } from '@core';
+import type {
+  Accessor,
+  MaybeAccessor,
+  SignalOptions,
+} from '@signal-types/public';
 
 export interface DebouncedOptions<T = unknown> extends SignalOptions<T> {
   initialValue?: T;

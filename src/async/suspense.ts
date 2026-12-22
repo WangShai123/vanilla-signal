@@ -1,5 +1,5 @@
-import { access, createMemo, createSignal } from '../core/runtime';
-import type { Accessor, MaybeAccessor } from '../types/public';
+import { access, createMemo, createSignal, getOwner, onCleanup } from '@core';
+import type { Accessor, MaybeAccessor } from '@signal-types/public';
 
 /**
  * 创建简单的 suspense memo。
@@ -16,21 +16,27 @@ export function createSuspense<T = any>(
 ): Accessor<T> {
   const [version, setVersion] = createSignal(0, { equals: false });
   let pending: Promise<any> | null = null;
+  if (getOwner())
+    onCleanup(() => {
+      pending = null;
+    });
 
   return createMemo(() => {
     version();
 
     try {
-      return fn();
+      const value = fn();
+      pending = null;
+      return value;
     } catch (error) {
       if (error instanceof Promise) {
         const promise = error as Promise<any>;
         if (pending !== promise) {
           pending = promise;
-          promise.then(
-            () => setVersion((value) => value + 1),
-            () => setVersion((value) => value + 1)
-          );
+          const retry = () => {
+            if (pending === promise) setVersion((value) => value + 1);
+          };
+          void promise.then(retry, retry);
         }
         return access(fallback);
       }

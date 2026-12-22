@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>渲染组件实验台 · vanilla-signal</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f3f5f1;
+        --ink: #172825;
+        --muted: #52645f;
+        --line: #d9e2dc;
+        --green: #075d49;
+        --mint: #d7f4e7;
+        --mono: 'IBM Plex Mono', ui-monospace, monospace;
+        font-family: Inter, system-ui, sans-serif;
+        background: var(--paper);
+        color: var(--ink);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-width: 300px;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        min-height: 36px;
+        padding: 6px 12px;
+        border: 1px solid #bbcfc4;
+        border-radius: 7px;
+        background: #fff;
+        color: var(--green);
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 650;
+      }
+
+      button:hover {
+        background: #f0f8f3;
+        border-color: #8ba99a;
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+      }
+
+      button.primary {
+        background: var(--green);
+        color: #fff;
+        border-color: var(--green);
+      }
+
+      button.primary:hover {
+        background: #064b3c;
+      }
+
+      :focus-visible {
+        outline: 2px solid #23896e;
+        outline-offset: 3px;
+      }
+
+      a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+
+      .shell {
+        width: min(1140px, calc(100% - 48px));
+        margin-inline: auto;
+      }
+
+      .masthead {
+        background: #142b25;
+        color: #f4fff7;
+      }
+
+      .topbar,
+      .intro,
+      .bar,
+      .scenario-heading,
+      .result,
+      .lazy-result {
+        display: flex;
+        align-items: center;
+      }
+
+      .topbar,
+      .intro {
+        justify-content: space-between;
+        gap: 20px;
+      }
+
+      .topbar {
+        min-height: 62px;
+        border-bottom: 1px solid #355046;
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+
+      .project-name {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+      }
+
+      .project-name::before {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        background: #a7ebc6;
+        content: '';
+      }
+
+      .topbar a {
+        color: #d2e5da;
+      }
+
+      .intro {
+        padding: 36px 0 40px;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: clamp(30px, 5vw, 50px);
+        line-height: 1.15;
+        letter-spacing: -0.05em;
+      }
+
+      .intro p {
+        margin-top: 10px;
+        color: #bbd5c7;
+        font-size: 14px;
+        line-height: 1.65;
+      }
+
+      #reset {
+        background: #a7ebc6;
+        color: #17362b;
+        border-color: #a7ebc6;
+        white-space: nowrap;
+      }
+
+      #reset:hover {
+        background: #d1f6e2;
+      }
+
+      .examples {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        padding-block: 24px 36px;
+      }
+
+      .scenario {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: #fff;
+        box-shadow: 0 2px 3px #142b2508;
+      }
+
+      .scenario header {
+        padding: 20px 20px 14px;
+      }
+
+      .scenario-heading {
+        gap: 11px;
+      }
+
+      .scenario-heading code {
+        padding: 4px 7px;
+        border-radius: 4px;
+        background: var(--mint);
+        color: var(--green);
+        font: 600 13px var(--mono);
+      }
+
+      h2 {
+        font-size: 18px;
+        line-height: 1.45;
+      }
+
+      .instructions,
+      .muted {
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.65;
+      }
+
+      .instructions {
+        margin-top: 7px;
+      }
+
+      .component {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        padding: 0 20px 20px;
+      }
+
+      .bar {
+        flex-wrap: wrap;
+        gap: 7px;
+        min-height: 36px;
+        margin-bottom: 11px;
+      }
+
+      .readout {
+        margin-inline-start: auto;
+        color: var(--green);
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      .stage {
+        flex: 1;
+        min-height: 142px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: #f6f9f6;
+      }
+
+      .result {
+        gap: 12px;
+        min-height: 106px;
+      }
+
+      .result h3,
+      .lazy-result h3 {
+        font-size: 15px;
+        line-height: 1.5;
+      }
+
+      .avatar {
+        display: grid;
+        flex: 0 0 42px;
+        height: 42px;
+        place-items: center;
+        border-radius: 10px;
+        background: var(--mint);
+        color: var(--green);
+        font-weight: 700;
+      }
+
+      .list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 0;
+      }
+
+      .row + .row {
+        border-top: 1px solid var(--line);
+      }
+
+      .row label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        font-size: 13px;
+      }
+
+      .position {
+        min-width: 2ch;
+        color: var(--muted);
+        font: 11px var(--mono);
+      }
+
+      .row input {
+        min-width: 0;
+        width: 100%;
+        padding: 5px 8px;
+        border: 1px solid #c7d6cd;
+        border-radius: 5px;
+        background: #fff;
+        color: var(--ink);
+        font-size: 13px;
+      }
+
+      .remove-task {
+        width: 28px;
+        min-height: 28px;
+        padding: 0;
+        font-size: 16px;
+        line-height: 1;
+      }
+
+      .gate {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        min-height: 36px;
+        font-size: 13px;
+      }
+
+      .gate input {
+        accent-color: var(--green);
+      }
+
+      .scrollport {
+        flex: 0 0 auto;
+        height: 174px;
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+      }
+
+      .before-lazy {
+        min-height: 226px;
+      }
+
+      .lazy-slot {
+        scroll-margin-top: 12px;
+      }
+
+      .lazy-result {
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px;
+        border: 1px solid #acd5c0;
+        border-radius: 7px;
+        background: #e8f7ee;
+      }
+
+      .after-lazy {
+        height: 150px;
+      }
+
+      .skeleton {
+        min-height: 145px;
+        display: grid;
+        align-content: center;
+        gap: 8px;
+      }
+
+      .skeleton span {
+        height: 8px;
+        max-width: 260px;
+        border-radius: 4px;
+        background: #dce9e1;
+      }
+
+      .skeleton span:last-child {
+        width: 52%;
+      }
+
+      .result.error h3 {
+        color: #8b3028;
+      }
+
+      .result.error button {
+        margin-top: 8px;
+      }
+
+      @media (max-width: 760px) {
+        .shell {
+          width: calc(100% - 28px);
+        }
+
+        .examples {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .intro {
+          flex-wrap: wrap;
+          padding: 26px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="shell">
+        <div class="topbar">
+          <span class="project-name">vanilla-signal</span>
+          <a href="./index.html">全部运行时测试</a>
+        </div>
+        <div class="intro">
+          <div>
+            <h1>渲染组件实验台</h1>
+            <p>操作下方案例，观察 DOM 分支、列表节点、视口触发和请求状态。</p>
+          </div>
+          <button id="reset" type="button">重置全部案例</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell examples">
+      <section class="scenario">
+        <header>
+          <div class="scenario-heading">
+            <code>Show</code>
+            <h2>会话面板</h2>
+          </div>
+          <p class="instructions">
+            退出后显示备用视图，切换账号会传入新的用户数据。
+          </p>
+        </header>
+        <div class="component" id="show-example"></div>
+      </section>
+
+      <section class="scenario">
+        <header>
+          <div class="scenario-heading">
+            <code>For</code>
+            <h2>交付清单</h2>
+          </div>
+          <p class="instructions">
+            修改任意备注后倒序，备注会随原条目移动。清空后查看空状态。
+          </p>
+        </header>
+        <div class="component" id="for-example"></div>
+      </section>
+
+      <section class="scenario">
+        <header>
+          <div class="scenario-heading">
+            <code>Lazy</code>
+            <h2>视口内挂载</h2>
+          </div>
+          <p class="instructions">
+            关闭挂载开关后滚到卡片，再打开开关。重置挂载会清除卡片计数并回到顶部。
+          </p>
+        </header>
+        <div class="component" id="lazy-example"></div>
+      </section>
+
+      <section class="scenario">
+        <header>
+          <div class="scenario-heading">
+            <code>Loading</code>
+            <h2>异步报告</h2>
+          </div>
+          <p class="instructions">
+            可模拟失败后重试，或启动紧接着的慢、快请求，查看最后一轮结果。
+          </p>
+        </header>
+        <div class="component" id="loading-example"></div>
+      </section>
+    </main>
+
+    <script type="module" src="./dom.js"></script>
+  </body>
+</html>

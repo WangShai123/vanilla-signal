@@ -1,21 +1,20 @@
 import {
   access,
+  batch,
   createEffect,
-  createRoot,
+  createScope,
   createSignal,
-  getOwner,
   onCleanup,
-  runWithOwner,
-} from '../core/runtime';
-import { emit } from '../devtools/hook';
+} from '@core';
+import { emit, isDevtoolsEnabled } from '@devtools';
 import type {
   Accessor,
   ListOptions,
   MaybeAccessor,
   Renderable,
   Setter,
-} from '../types/public';
-import { insert, normalizeNodes, removeNodes } from './insert';
+} from '@signal-types/public';
+import { insert } from './insert';
 
 /**
  * 获取列表项默认 key。
@@ -38,39 +37,31 @@ function defaultListKey(item: any, index: number): any {
 interface ListRecord<T = any> {
   key: any;
   item: T;
-  nodes: Node[];
+  start: Comment;
+  end: Comment;
   dispose: () => void;
   setIndex: Setter<number>;
   setItem: Setter<T>;
 }
 
-function isPlacedBefore(nodes: readonly Node[], cursor: Node): boolean {
-  if (nodes.length === 0) return true;
-
-  for (let index = 0; index < nodes.length - 1; index += 1) {
-    if (nodes[index].nextSibling !== nodes[index + 1]) return false;
-  }
-
-  return nodes[nodes.length - 1].nextSibling === cursor;
-}
-
-function placeRecord(parent: Node, record: ListRecord, cursor: Node): void {
-  if (isPlacedBefore(record.nodes, cursor)) return;
-  record.nodes.forEach((node) => parent.insertBefore(node, cursor));
-}
-
 function placeRecords(
   parent: Node,
-  next: readonly ListRecord[],
+  records: readonly ListRecord[],
   anchor: Node
 ): void {
   let cursor = anchor;
-
-  for (let index = next.length - 1; index >= 0; index -= 1) {
-    const record = next[index];
-    if (!record) continue;
-    placeRecord(parent, record, cursor);
-    cursor = record.nodes[0] || cursor;
+  for (let i = records.length - 1; i >= 0; i--) {
+    const { start, end } = records[i];
+    if (end.nextSibling !== cursor) {
+      let node: Node | null = start;
+      while (node) {
+        const next: Node | null = node.nextSibling;
+        parent.insertBefore(node, cursor);
+        if (node === end) break;
+        node = next;
+      }
+    }
+    cursor = start;
   }
 }
 
@@ -93,116 +84,144 @@ export function bindList<T>(
     index: Accessor<number>,
     itemAccessor: Accessor<T>
   ) => Renderable,
-  options?: ListOptions<T>
-): () => void;
-export function bindList<T = any>(
-  anchor: Node,
-  listSignal: MaybeAccessor<readonly T[]>,
-  renderItem: (
-    item: T,
-    index: Accessor<number>,
-    itemAccessor: Accessor<T>
-  ) => Renderable,
   options: ListOptions<T> = {}
 ): () => void {
+  if (!anchor.parentNode)
+    throw new Error('bindList requires an attached anchor');
   const keyFn = options.key || defaultListKey;
-  const listName = options.debugName || options.name;
-  const listOwner = getOwner();
+  const binding = createScope();
   let records: ListRecord<T>[] = [];
-  let fallbackCleanup: (() => void) | null = null;
+  let fallback: ReturnType<typeof createScope> | undefined;
 
-  function clearFallback() {
-    fallbackCleanup?.();
-    fallbackCleanup = null;
-  }
+  function createRecord(
+    key: unknown,
+    item: T,
+    index: number
+  ): ListRecord<T> | undefined {
+    const scope = binding.run(() => createScope());
+    if (!scope) return;
 
-  function showFallback(parent: Node) {
-    if (!options.fallback || fallbackCleanup) return;
-    fallbackCleanup = insert(parent, options.fallback, anchor);
-  }
-
-  const effect = createEffect(() => {
-    const parent = anchor.parentNode as Node;
-    const list = access(listSignal) || [];
-    const old = new Map<any, ListRecord<T>>();
-    const next: ListRecord<T>[] = [];
-    const used = new Set<any>();
-    const added: string[] = [];
-    const reused: string[] = [];
-
-    records.forEach((record) => {
-      old.set(record.key, record);
-    });
-
-    if (list.length > 0) clearFallback();
-
-    list.forEach((item, index) => {
-      const key = keyFn(item, index);
-      if (used.has(key)) {
-        console.warn(`[bindList] Duplicate key "${String(key)}"`);
-      }
-      used.add(key);
-
-      let record = old.get(key);
-      if (record) {
-        reused.push(String(key));
-        record.setIndex(index);
-        if (!Object.is(record.item, item)) {
-          record.item = item;
-          record.setItem(item);
-        }
-        old.delete(key);
-      } else {
-        added.push(String(key));
+    try {
+      const record = scope.run(() => {
         const [itemAccessor, setItem] = createSignal(item);
         const [indexAccessor, setIndex] = createSignal(index);
-        let nodes: Node[] = [];
-        const dispose =
-          runWithOwner(listOwner, () =>
-            createRoot((rootDispose) => {
-              nodes = normalizeNodes(
-                renderItem(item, indexAccessor, itemAccessor)
-              );
-              onCleanup(() => removeNodes(nodes));
-              return rootDispose;
-            })
-          ) || (() => undefined);
-
-        record = {
+        const doc = anchor.ownerDocument || document;
+        const fragment = doc.createDocumentFragment();
+        const start = doc.createComment('');
+        const end = doc.createComment('');
+        fragment.append(start, end);
+        onCleanup(() => {
+          start.remove();
+          end.remove();
+        });
+        onCleanup(
+          insert(fragment, renderItem(item, indexAccessor, itemAccessor), end)
+        );
+        return {
           key,
           item,
-          nodes,
-          dispose,
+          start,
+          end,
+          dispose: scope.dispose,
           setIndex,
           setItem,
         };
+      });
+      if (record) return record;
+    } catch (error) {
+      scope.dispose();
+      throw error;
+    }
+    scope.dispose();
+  }
+
+  function update(): void {
+    const parent = anchor.parentNode;
+    if (!parent) return;
+    const list = access(listSignal) || [];
+    const entries: Array<{ item: T; index: number; key: unknown }> = [];
+    const keys = new Set<unknown>();
+    for (let index = 0; index < list.length; index++) {
+      if (!(index in list)) continue;
+      const item = list[index];
+      const key = keyFn(item, index);
+      if (keys.has(key)) {
+        console.warn(`[bindList] Duplicate key "${String(key)}"`);
+        return;
+      }
+      keys.add(key);
+      entries.push({ item, index, key });
+    }
+
+    const old = new Map(records.map((record) => [record.key, record]));
+    const next: ListRecord<T>[] = [];
+    const created = new Set<ListRecord<T>>();
+    let prepared = false;
+    try {
+      for (const { key, item, index } of entries) {
+        let record = old.get(key);
+        if (record) {
+          old.delete(key);
+        } else {
+          record = createRecord(key, item, index);
+          if (!record) return;
+          created.add(record);
+        }
+        next.push(record);
+      }
+      prepared = true;
+    } finally {
+      if (!prepared) created.forEach((record) => record.dispose());
+    }
+
+    batch(() => {
+      if (next.length > 0) {
+        fallback?.dispose();
+        fallback = undefined;
+      } else if (!fallback && options.fallback != null) {
+        fallback = binding.run(() => createScope());
+        fallback?.run(() =>
+          onCleanup(insert(parent, options.fallback, anchor))
+        );
       }
 
-      next.push(record);
+      old.forEach((record) => record.dispose());
+      placeRecords(parent, next, anchor);
+      records = next;
+      for (let i = 0; i < next.length; i++) {
+        const record = next[i];
+        const { item, index } = entries[i];
+        record.setIndex(index);
+        if (!Object.is(record.item, item)) {
+          record.item = item;
+          record.setItem(() => item);
+        }
+      }
     });
 
-    const removed = Array.from(old.keys()).map((key) => String(key));
-    old.forEach((record) => record.dispose());
-    placeRecords(parent, next, anchor);
+    if (isDevtoolsEnabled()) {
+      emit('list:update', {
+        name: options.debugName || options.name,
+        length: next.length,
+        keys: next.map((record) => String(record.key)),
+        added: next
+          .filter((record) => created.has(record))
+          .map((record) => String(record.key)),
+        reused: next
+          .filter((record) => !created.has(record))
+          .map((record) => String(record.key)),
+        removed: Array.from(old.keys(), String),
+      });
+    }
+  }
 
-    if (next.length === 0) showFallback(parent);
-    emit('list:update', {
-      name: listName,
-      length: next.length,
-      keys: next.map((record) => String(record.key)),
-      added,
-      reused,
-      removed,
-    });
-    records = next;
-  });
-
-  return () => {
-    effect.dispose();
-    records.forEach((record) => record.dispose());
-    records = [];
-    clearFallback();
-  };
+  try {
+    binding.run(() => createEffect(update));
+  } catch (error) {
+    binding.dispose();
+    throw error;
+  }
+  return binding.dispose;
 }
 
 /**

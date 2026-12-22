@@ -120,7 +120,7 @@
         produce,
         snapshot,
         render,
-        jsx,
+        t,
         For,
         Show,
       } = vanillaSignal;
@@ -193,7 +193,7 @@
       }
 
       render(
-        () => jsx`
+        () => t`
     <main class="page">
       <h1>任务面板</h1>
 
@@ -259,7 +259,7 @@
 
       ${Show({
         when: () => state.filter !== 'all',
-        children: jsx`
+        children: t`
           <p>
             ${() =>
               state.filter === 'active'
@@ -273,8 +273,8 @@
         ${For({
           each: visibleTodos,
           key: (todo) => todo.id,
-          fallback: jsx`<div class="empty">暂无任务</div>`,
-          children: (todo) => jsx`
+          fallback: t`<div class="empty">暂无任务</div>`,
+          children: (todo) => t`
             <label class=${() => (todo().done ? 'item done' : 'item')} for=${() => todo().id}>
               <input
                 id=${() => todo().id}

@@ -3,11 +3,15 @@ import { beforeEach, describe, expect, it } from 'vite-plus/test';
 
 import {
   bindClass,
+  bindIf,
   bindStyle,
   bindText,
   createSignal,
+  createRoot,
   flushSync,
   insert,
+  onCleanup,
+  render,
 } from '../../src/index';
 
 function setupDOM(markup = '<div id="app"></div>') {
@@ -20,6 +24,54 @@ function setupDOM(markup = '<div id="app"></div>') {
 
 describe('dom insert and bindings modules', () => {
   beforeEach(() => setupDOM());
+
+  it('updates nested accessors independently and removes all their nodes on dispose', () => {
+    const host = document.querySelector('div')!;
+    const [value, setValue] = createSignal('initial');
+    const dispose = render(['[', [value], ']'], host);
+    flushSync(() => setValue('next'));
+    expect(host.textContent).toBe('[next]');
+    dispose();
+    expect(host.childNodes.length).toBe(0);
+  });
+
+  it('keeps a visible branch mounted until its condition changes', () => {
+    const host = document.querySelector('div')!;
+    const anchor = document.createComment('anchor');
+    host.append(anchor);
+    const [label, setLabel] = createSignal('first');
+    const [visible, setVisible] = createSignal(true);
+    const dispose = createRoot((dispose) => {
+      bindIf(anchor, visible, () => {
+        const initial = label();
+        return [initial, label];
+      });
+      return dispose;
+    });
+
+    flushSync(() => setLabel('second'));
+    expect(host.textContent).toBe('firstsecond');
+    flushSync(() => setVisible(false));
+    expect(host.textContent).toBe('');
+    flushSync(() => setVisible(true));
+    expect(host.textContent).toBe('secondsecond');
+    dispose();
+    expect(Array.from(host.childNodes)).toEqual([anchor]);
+  });
+
+  it('disposes the previous render before mounting again in the same container', () => {
+    const host = document.querySelector('div')!;
+    let disposed = 0;
+    const first = render(() => {
+      onCleanup(() => disposed++);
+      return 'old';
+    }, host);
+    const second = render(() => 'new', host);
+    first();
+    expect(disposed).toBe(1);
+    expect(host.textContent).toBe('new');
+    second();
+  });
 
   it('updates inserted dynamic text in place', () => {
     const app = document.getElementById('app') as HTMLElement;

@@ -1,7 +1,6 @@
 import type {
   Computation,
   Equality,
-  SignalDevtoolsHook,
   SignalGraphTrigger,
   SignalTuple,
 } from './public';
@@ -65,9 +64,5 @@ export interface ComputationOptions {
 export interface StoreMeta {
   id: number;
   name?: string;
-  readonly?: boolean;
-  strictReadonly?: boolean;
   deps: Map<PropertyKey, SignalTuple<number>>;
 }
-
-export type DevtoolsHook = SignalDevtoolsHook;

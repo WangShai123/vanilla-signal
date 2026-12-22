@@ -29,12 +29,12 @@
   <body>
     <div id="app"></div>
     <script>
-      const { createSignal, render, jsx } = vanillaSignal;
+      const { createSignal, render, t } = vanillaSignal;
 
       const [count, setCount] = createSignal(0);
 
       render(
-        () => jsx`
+        () => t`
           <button onClick=${() => setCount((value) => value + 1)}>
             ${() => `点击次数：${count()}`}
           </button>
@@ -108,7 +108,7 @@ document.getElementById('app').append(button);
 const [count, setCount] = createSignal(0);
 
 render(
-  () => jsx`
+  () => t`
     <button onClick=${() => setCount((value) => value + 1)}>
       ${() => `点击次数：${count()}`}
     </button>

@@ -2,18 +2,19 @@ import {
   batch,
   createSignal,
   isObject,
+  isTracking,
   isWrappable,
   setAccessorDevtoolsInfo,
-} from '../core/runtime';
-import { emit, nextStoreId } from '../devtools/hook';
-import type { AnyFn, StoreMeta } from '../types/internal';
+} from '@core';
+import { emit, isDevtoolsEnabled, nextStoreId } from '@devtools';
+import type { AnyFn, StoreMeta } from '@signal-types/internal';
 import type {
   DeepReadonly,
   RawOptions,
   SignalTuple,
   StoreOptions,
   UnwrapStore,
-} from '../types/public';
+} from '@signal-types/public';
 
 // 用于追踪 Store 迭代操作（如 for...of, Object.keys）的专用 Symbol key
 const ITERATE_KEY = Symbol('iterate');
@@ -32,6 +33,7 @@ const STORE_CACHE = new WeakMap<object, any>();
 const DEEP_STORE_CACHE = new WeakMap<object, any>();
 // 只读 store 的 proxy 缓存。
 const READONLY_CACHE = new WeakMap<object, any>();
+const STRICT_READONLY_CACHE = new WeakMap<object, any>();
 // proxy 到原始对象的反向映射，用于 unwrap 与写入前去代理。
 const PROXY_TO_RAW = new WeakMap<object, any>();
 const STORE_PROXIES = new WeakSet<object>();
@@ -58,9 +60,6 @@ function getStoreMeta(target: object): StoreMeta {
 function setStoreDebugInfo(target: object, options?: StoreOptions): StoreMeta {
   const meta = getStoreMeta(target);
   meta.name = options?.debugName || options?.name || meta.name;
-  if (options?.strictReadonly !== undefined) {
-    meta.strictReadonly = options.strictReadonly;
-  }
   return meta;
 }
 
@@ -102,7 +101,7 @@ function getStoreDep(target: object, key: PropertyKey): SignalTuple<number> {
  * @returns {void}
  */
 function trackKey(target: object, key: PropertyKey): void {
-  getStoreDep(target, key)[0]();
+  if (isTracking()) getStoreDep(target, key)[0]();
 }
 
 /**
@@ -124,6 +123,7 @@ function emitStoreEvent(
   key: PropertyKey,
   extra: Record<string, unknown> = {}
 ): void {
+  if (!isDevtoolsEnabled()) return;
   const meta = getStoreMeta(target);
   emit(type, {
     storeId: meta.id,
@@ -137,12 +137,12 @@ function readonlyViolation(
   target: object,
   message: string,
   key: PropertyKey,
-  operation: string
+  operation: string,
+  strict: boolean
 ): true {
-  const meta = getStoreMeta(target);
   emitStoreEvent('store:readonly-violation', target, key, { operation });
 
-  if (meta.strictReadonly) {
+  if (strict) {
     throw new TypeError(message);
   }
 
@@ -212,19 +212,20 @@ export function unwrap<T = any>(
   if (!isWrappable(raw)) return raw as UnwrapStore<T>;
   if (seen.has(raw)) return seen.get(raw) as UnwrapStore<T>;
 
-  if (Array.isArray(raw)) {
-    const output: any[] = [];
-    seen.set(raw, output);
-    for (let i = 0; i < raw.length; i++) output[i] = unwrap(raw[i], seen);
-    return output as UnwrapStore<T>;
-  }
-
-  const output: Record<PropertyKey, any> = {};
+  const output: Record<PropertyKey, unknown> | unknown[] = Array.isArray(raw)
+    ? []
+    : {};
+  if (Array.isArray(output)) output.length = (raw as unknown[]).length;
   seen.set(raw, output);
   Reflect.ownKeys(raw).forEach((key) => {
     const descriptor = Object.getOwnPropertyDescriptor(raw, key);
     if (!descriptor?.enumerable) return;
-    output[key] = unwrap((raw as Record<PropertyKey, any>)[key], seen);
+    Object.defineProperty(output, key, {
+      value: unwrap((raw as Record<PropertyKey, any>)[key], seen),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
   });
   return output as UnwrapStore<T>;
 }
@@ -307,7 +308,11 @@ function triggerArrayMutation(
   } else if (method === 'pop') {
     triggerKey(target, String(newLength));
   } else if (method === 'splice') {
-    const start = Math.max(0, Number(args[0]) || 0);
+    const offset = typeof args[0] === 'number' ? Math.trunc(args[0]) || 0 : 0;
+    const start =
+      offset < 0
+        ? Math.max(0, oldLength + offset)
+        : Math.min(offset, oldLength);
     triggerArrayRange(target, start, maxLength);
   } else {
     triggerArrayRange(target, 0, maxLength);
@@ -333,7 +338,8 @@ function createArrayMethod(
   target: any[],
   receiver: any[],
   key: string,
-  readonly: boolean
+  readonly: boolean,
+  strict: boolean
 ): AnyFn {
   const method = (Array.prototype as any)[key] as AnyFn;
 
@@ -344,7 +350,8 @@ function createArrayMethod(
           target,
           `[signal] Cannot call mutating array method "${key}" on readonly store`,
           key,
-          'array'
+          'array',
+          strict
         );
         return key === 'sort' || key === 'reverse' ? receiver : undefined;
       }
@@ -387,11 +394,13 @@ function createProxy<T = any>(
 ): T {
   target = unwrapShallow(target) as T;
   if (!isWrappable(target)) return target;
-  const meta = setStoreDebugInfo(target as object, options);
-  if (readonly) meta.readonly = true;
+  setStoreDebugInfo(target as object, options);
+  const strict = options?.strictReadonly === true;
 
   const cache: WeakMap<object, any> = readonly
-    ? READONLY_CACHE
+    ? strict
+      ? STRICT_READONLY_CACHE
+      : READONLY_CACHE
     : deep
       ? DEEP_STORE_CACHE
       : STORE_CACHE;
@@ -402,21 +411,23 @@ function createProxy<T = any>(
       if (key === RAW) return obj;
       if (key === IS_STORE) return true;
 
+      trackKey(obj, key);
+      const value = Reflect.get(obj, key, receiver);
+      const descriptor = Reflect.getOwnPropertyDescriptor(obj, key);
+      if (descriptor?.configurable === false && descriptor.writable === false) {
+        return value;
+      }
+
       if (
         Array.isArray(obj) &&
         typeof key === 'string' &&
-        key in Array.prototype
+        typeof value === 'function' &&
+        value === (Array.prototype as any)[key]
       ) {
-        const value = Reflect.get(obj, key, receiver);
-        if (typeof value === 'function') {
-          return createArrayMethod(obj, receiver, key, readonly);
-        }
+        return createArrayMethod(obj, receiver, key, readonly, strict);
       }
 
       if (key === Symbol.iterator) trackKey(obj, ITERATE_KEY);
-      if (typeof key !== 'symbol') trackKey(obj, key);
-
-      const value = Reflect.get(obj, key, receiver);
       return deep && isWrappable(value)
         ? createProxy(value, true, readonly, options)
         : value;
@@ -428,7 +439,8 @@ function createProxy<T = any>(
           obj,
           `[signal] Cannot set "${String(key)}" on readonly store`,
           key,
-          'set'
+          'set',
+          strict
         );
       }
 
@@ -438,7 +450,7 @@ function createProxy<T = any>(
       const next = unwrapShallow(value);
       const result = Reflect.set(obj, key, next, receiver);
 
-      if (!result || Object.is(previous, next)) return result;
+      if (!result || (hadKey && Object.is(previous, next))) return result;
 
       batch(() => {
         triggerKey(obj, key);
@@ -455,7 +467,6 @@ function createProxy<T = any>(
           if (key === 'length') {
             const newLength = obj.length;
             triggerArrayRange(obj, newLength, oldLength);
-            triggerKey(obj, 'length');
             triggerKey(obj, ITERATE_KEY);
           } else if (isArrayIndex(key) && obj.length !== oldLength) {
             triggerKey(obj, 'length');
@@ -473,7 +484,8 @@ function createProxy<T = any>(
           obj,
           `[signal] Cannot delete "${String(key)}" on readonly store`,
           key,
-          'delete'
+          'delete',
+          strict
         );
       }
 
@@ -494,6 +506,20 @@ function createProxy<T = any>(
       }
 
       return result;
+    },
+
+    defineProperty(obj, key, descriptor) {
+      if (readonly) {
+        readonlyViolation(
+          obj,
+          `[signal] Cannot define "${String(key)}" on readonly store`,
+          key,
+          'define',
+          strict
+        );
+        return false;
+      }
+      return Reflect.defineProperty(obj, key, descriptor);
     },
 
     has(obj, key) {

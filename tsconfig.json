@@ -3,6 +3,16 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "paths": {
+      "@core": ["./src/core/runtime.ts"],
+      "@store": ["./src/store/proxy.ts"],
+      "@async/*": ["./src/async/*"],
+      "@devtools": ["./src/devtools/hook.ts"],
+      "@dom/*": ["./src/dom/*"],
+      "@template/*": ["./src/template/*"],
+      "@signal-types/*": ["./src/types/*"],
+      "@utils": ["./src/utils/index.ts"]
+    },
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "allowImportingTsExtensions": true,
     "allowArbitraryExtensions": true,

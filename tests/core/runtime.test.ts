@@ -8,6 +8,7 @@ import {
   createRoot,
   createScope,
   createSignal,
+  createWatch,
   flushSync,
   onCleanup,
   onMount,
@@ -22,6 +23,66 @@ afterEach(() => {
 });
 
 describe('core runtime module', () => {
+  it('keeps diamond dependencies consistent for synchronous and batched reads', () => {
+    const [value, setValue] = createSignal(1);
+    const left = createMemo(() => value() * 2);
+    const right = createMemo(() => value() * 3);
+    const pairs: number[][] = [];
+    const total = createMemo(() => {
+      const pair = [left(), right()];
+      pairs.push(pair);
+      return pair[0] + pair[1];
+    });
+    const effect = createEffect(total);
+
+    setValue(2);
+    expect(total()).toBe(10);
+    batch(() => {
+      setValue(3);
+      setValue(4);
+      expect(total()).toBe(20);
+    });
+    expect(pairs).toEqual([
+      [2, 3],
+      [4, 6],
+      [8, 12],
+    ]);
+    effect.dispose();
+  });
+
+  it('runs queued effects even if an earlier effect throws', () => {
+    const [value, setValue] = createSignal(0);
+    const seen: number[] = [];
+    const scope = createScope(() => {
+      createEffect(
+        () => {
+          if (value() === 1) throw new Error('failure');
+        },
+        { priority: 1 }
+      );
+      createEffect(() => seen.push(value()));
+    });
+
+    expect(() => flushSync(() => setValue(1))).toThrow('failure');
+    flushSync(() => setValue(2));
+    expect(seen).toEqual([0, 1, 2]);
+    scope.dispose();
+  });
+
+  it('keeps a single watch source in an array when passed as a tuple', () => {
+    const [value, setValue] = createSignal(0);
+    const changes: unknown[] = [];
+    const watch = createWatch([value], (next, previous) =>
+      changes.push([next, previous])
+    );
+    flushSync(() => setValue(1));
+    expect(changes).toEqual([
+      [[0], undefined],
+      [[1], [0]],
+    ]);
+    watch.dispose();
+  });
+
   it('tracks signals, memos and batched effect updates', () => {
     const [count, setCount] = createSignal(1);
     const doubled = createMemo(() => count() * 2);

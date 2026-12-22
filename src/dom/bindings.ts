@@ -1,5 +1,5 @@
-import { access, createEffect, createRoot, onCleanup } from '../core/runtime';
-import type { Computation, MaybeAccessor } from '../types/public';
+import { access, createEffect, createScope, onCleanup } from '@core';
+import type { Computation, MaybeAccessor } from '@signal-types/public';
 import { insert } from './insert';
 import { setStyle, setStyleProperty } from './props';
 
@@ -121,31 +121,43 @@ export function bindIf(
   condition: MaybeAccessor<any>,
   factory: () => any
 ): () => void {
-  const parent = anchor.parentNode as Node;
-  const marker = document.createComment('if');
+  const parent = anchor.parentNode;
+  if (!parent) throw new Error('bindIf requires an attached anchor');
+  const marker = (anchor.ownerDocument || document).createComment('if');
   parent.insertBefore(marker, anchor.nextSibling);
 
-  let cleanup: (() => void) | null = null;
+  const binding = createScope();
+  let branch: ReturnType<typeof createScope> | undefined;
+  binding.run(() => onCleanup(() => marker.remove()));
 
-  const effect = createEffect(() => {
-    const visible = !!access(condition);
-
-    if (visible && !cleanup) {
-      const block = createRoot((dispose) => {
-        const remove = insert(parent, factory(), marker);
-        onCleanup(remove);
-        return dispose;
+  try {
+    binding.run(() => {
+      createEffect(() => {
+        if (!access(condition)) {
+          branch?.dispose();
+          branch = undefined;
+          return;
+        }
+        const host = marker.parentNode;
+        if (branch || !host) return;
+        branch = binding.run(() => createScope());
+        let mounted: boolean | undefined;
+        try {
+          mounted = branch?.run(() => {
+            onCleanup(insert(host, factory(), marker));
+            return true;
+          });
+        } finally {
+          if (!mounted) {
+            branch?.dispose();
+            branch = undefined;
+          }
+        }
       });
-      cleanup = block;
-    } else if (!visible && cleanup) {
-      cleanup();
-      cleanup = null;
-    }
-  });
-
-  return () => {
-    effect.dispose();
-    cleanup?.();
-    marker.remove();
-  };
+    });
+  } catch (error) {
+    binding.dispose();
+    throw error;
+  }
+  return binding.dispose;
 }

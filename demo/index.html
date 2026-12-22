@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>JUI Signal Runtime Test</title>
+    <title>Signal Runtime Test</title>
     <style>
       :root {
         color-scheme: light;
@@ -375,10 +375,10 @@
     <main class="page">
       <section class="topbar">
         <div>
-          <h1>JUI Signal Runtime Test</h1>
+          <h1>Signal Runtime Test</h1>
           <div class="summary">
             覆盖 fine-grained reactivity、深层数组/store、DOM 绑定、keyed list
-            和 JSX runtime factory。
+            和 tagged template。
           </div>
         </div>
         <div class="actions">
@@ -431,11 +431,11 @@
 
           <div class="panel">
             <div class="panel-head">
-              <h2>JSX Runtime Factory</h2>
-              <span id="jsx-count" class="chip">count 0</span>
+              <h2>Tagged Templates</h2>
+              <span id="template-count" class="chip">count 0</span>
             </div>
             <div class="panel-body">
-              <div id="jsx-demo" class="preview"></div>
+              <div id="template-demo" class="preview"></div>
             </div>
           </div>
 
@@ -456,8 +456,8 @@
             </div>
             <div class="panel-body">
               <div class="notice">
-                浏览器不能原生解析 JSX 语法。本测试页不依赖构建，使用 index.js
-                导出的 h/jsx/jsxs runtime 验证 JSX 变换后的运行能力。
+                本测试页直接加载 index.js，验证 t
+                模板的动态文本、属性和事件绑定。
               </div>
               <div id="log" class="log" style="margin-top: 12px"></div>
             </div>

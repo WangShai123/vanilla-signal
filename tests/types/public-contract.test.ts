@@ -2,6 +2,7 @@ import { describe, expectTypeOf, it } from 'vite-plus/test';
 
 import {
   For,
+  Loading,
   Show,
   bindList,
   createDebounced,
@@ -19,7 +20,6 @@ import {
   storeVersion,
   createWatch,
   h,
-  jsx,
   snapshot,
   unwrap,
   type Accessor,
@@ -36,6 +36,7 @@ import {
   type StoreOptions,
   type ThrottledOptions,
   type UnwrapStore,
+  t,
 } from '../../src/index';
 
 function skipRuntimeTypeAssertions(): boolean {
@@ -139,6 +140,24 @@ describe('public TypeScript contract', () => {
       expectTypeOf(enabled).toEqualTypeOf<boolean>();
       return enabled;
     });
+
+    const [byId, byIdControls] = createResource(id, (userId) => ({ userId }));
+    expectTypeOf(byId()).toEqualTypeOf<{ userId: string } | undefined>();
+    expectTypeOf(byIdControls.reload('user-2')).toEqualTypeOf<
+      Promise<{ userId: string }>
+    >();
+
+    const [fromOptions] = createResource((userId) => ({ userId }), {
+      source: id,
+    });
+    expectTypeOf(fromOptions()).toEqualTypeOf<{ userId: string } | undefined>();
+
+    const [data, noSource] = createResource((value) => {
+      expectTypeOf(value).toEqualTypeOf<undefined>();
+      return 1;
+    });
+    expectTypeOf(data()).toEqualTypeOf<number | undefined>();
+    expectTypeOf(noSource).toEqualTypeOf<ResourceControls<number, undefined>>();
   });
 
   it('types store readonly and unwrap helpers', () => {
@@ -208,7 +227,7 @@ describe('public TypeScript contract', () => {
     ).toMatchTypeOf<unknown>();
   });
 
-  it('types JSX runtime element creation', () => {
+  it('types template and element creation', () => {
     if (skipRuntimeTypeAssertions()) return;
 
     const button = h('button', {
@@ -219,10 +238,37 @@ describe('public TypeScript contract', () => {
     });
     expectTypeOf(button).toEqualTypeOf<HTMLButtonElement>();
 
-    const svg = jsx('svg', { viewBox: '0 0 10 10' });
+    const svg = t('svg', { viewBox: '0 0 10 10' });
     expectTypeOf(svg).toEqualTypeOf<SVGSVGElement>();
 
-    const templated = jsx`<span>typed</span>`;
+    t(
+      'button',
+      {
+        ref: (node) => {
+          expectTypeOf(node).toEqualTypeOf<HTMLButtonElement>();
+        },
+      },
+      'Save'
+    );
+    // @ts-expect-error t takes children as a third argument
+    t('button', { children: 'Save' });
+
+    const component = ({
+      count,
+      children,
+    }: {
+      count: number;
+      children: (value: number) => string;
+    }) => children(count);
+    t(component, { count: 1 }, (value) => {
+      expectTypeOf(value).toEqualTypeOf<number>();
+      return String(value);
+    });
+    // @ts-expect-error the component requires a children callback
+    t(component, { count: 1 });
+    t(Loading, null, async () => 'Done');
+
+    const templated = t`<span>typed</span>`;
     expectTypeOf(templated).toEqualTypeOf<Node | Node[]>();
   });
 

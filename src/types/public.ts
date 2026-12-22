@@ -130,6 +130,21 @@ export interface ShowProps<T = unknown> {
   fallback?: Renderable;
 }
 
+export interface LazyProps extends Pick<
+  IntersectionObserverInit,
+  'root' | 'rootMargin'
+> {
+  when?: MaybeAccessor<boolean>;
+  threshold?: number;
+  children: Accessor<Renderable>;
+}
+
+export interface LoadingProps {
+  children: Accessor<Renderable | PromiseLike<Renderable>>;
+  fallback?: Renderable;
+  errored?: Renderable | ((error: unknown) => Renderable);
+}
+
 type StoreLeaf =
   | Date
   | RegExp
@@ -160,11 +175,9 @@ export type UnwrapStore<T> = T extends (...args: any[]) => unknown
         : T;
 
 export type AccessorValue<T> = T extends () => infer Value ? Value : T;
-export type AccessorValues<T extends readonly unknown[]> = T extends readonly []
-  ? readonly []
-  : T extends readonly [infer First, ...infer Rest]
-    ? readonly [AccessorValue<First>, ...AccessorValues<Rest>]
-    : readonly AccessorValue<T[number]>[];
+export type WatchValue<Source> = Source extends readonly unknown[]
+  ? { readonly [Key in keyof Source]: AccessorValue<Source[Key]> }
+  : AccessorValue<Source>;
 
 export interface ElementProps<T extends Element = Element> {
   children?: Renderable;

@@ -1,6 +1,11 @@
 {
   "CSSMinifier.enabled": false,
-  "JavaScriptMinifier.enabled": false,
+  "JavaScriptMinifier.enabled": true,
+  "JavaScriptMinifier.enableTemplateStrings": true,
+  "JavaScriptMinifier.singleLineTemplateTags": ["t", "htm", "html"],
+  "JavaScriptMinifier.trimTemplateTags": ["t"],
+
+  "tagged-jsx.customTags": ["html", "jsx", "t"],
 
   "npm.scriptRunner": "vp",
   "editor.defaultFormatter": "oxc.oxc-vscode",

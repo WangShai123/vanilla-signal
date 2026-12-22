@@ -1,10 +1,11 @@
-import { access } from '../core/runtime';
+import { access } from '@core';
 import type {
   Accessor,
   ForProps,
   Renderable,
   ShowProps,
-} from '../types/public';
+} from '@signal-types/public';
+import { setFragmentCleanup } from './insert';
 import { bindList } from './list';
 
 /**
@@ -41,7 +42,7 @@ export function For<T = any, K = any>(props: ForProps<T, K>): DocumentFragment {
   const end = document.createComment('for-end');
   fragment.append(start, end);
 
-  bindList(
+  const dispose = bindList(
     end,
     () => access(props.each) || [],
     (item, index, itemAccessor) => {
@@ -52,9 +53,12 @@ export function For<T = any, K = any>(props: ForProps<T, K>): DocumentFragment {
     },
     {
       key: props.key,
+      name: props.name,
+      debugName: props.debugName,
       fallback: props.fallback,
     }
   );
 
+  setFragmentCleanup(fragment, dispose);
   return fragment;
 }

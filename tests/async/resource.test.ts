@@ -4,6 +4,7 @@ import {
   createResource,
   createRoot,
   createSignal,
+  createSuspense,
   flushSync,
 } from '../../src/index';
 
@@ -26,6 +27,84 @@ function deferred<T = unknown>(): {
 }
 
 describe('async resource module', () => {
+  it('loads with an undefined initial value and preserves a fulfilled undefined', async () => {
+    const first = deferred<undefined>();
+    const second = deferred<undefined>();
+    const root = createRoot((dispose) => {
+      const tasks = [first.promise, second.promise];
+      const [read, controls] = createResource(() => tasks.shift()!, {
+        initialValue: undefined,
+        suspense: true,
+      });
+      return {
+        read,
+        controls,
+        content: createSuspense(read, 'fallback'),
+        dispose,
+      };
+    });
+
+    try {
+      expect(root.read.loading()).toBe(true);
+      expect(root.controls.state.isStale).toBe(false);
+      expect(root.content()).toBe('fallback');
+      first.resolve(undefined);
+      await tick();
+      expect(root.content()).toBeUndefined();
+
+      const result = root.controls.refetch();
+      expect(root.controls.state.isStale).toBe(true);
+      expect(root.read.loading()).toBe(false);
+      expect(root.content()).toBeUndefined();
+      second.resolve(undefined);
+      await expect(result).resolves.toBeUndefined();
+      expect(root.controls.state.isStale).toBe(false);
+    } finally {
+      root.dispose();
+    }
+  });
+
+  it('suspends before the loading delay and resumes after the request settles', async () => {
+    const request = deferred<string>();
+    const dispose = createRoot((dispose) => {
+      const [read] = createResource(() => request.promise, {
+        suspense: true,
+        loadingDelay: 10_000,
+      });
+      const content = createSuspense(read, 'fallback');
+      expect(read.loading()).toBe(false);
+      expect(content()).toBe('fallback');
+      return { dispose, content };
+    });
+    request.resolve('ready');
+    await tick();
+    expect(dispose.content()).toBe('ready');
+    dispose.dispose();
+  });
+
+  it('tracks the resource source independently of fetcher reads and calls onError', async () => {
+    const [aux, setAux] = createSignal(0);
+    const failure = new Error('failed');
+    const errors: unknown[] = [];
+    let calls = 0;
+    const dispose = createRoot((dispose) => {
+      createResource(
+        true,
+        () => {
+          aux();
+          calls++;
+          throw failure;
+        },
+        { onError: (error) => errors.push(error) }
+      );
+      return dispose;
+    });
+    await tick();
+    flushSync(() => setAux(1));
+    expect(calls).toBe(1);
+    expect(errors).toEqual([failure]);
+    dispose();
+  });
   it('loads, exposes latest data and reloads fetcher-only resources', async () => {
     const [user, controls] = createResource(
       (name: string | undefined) => ({ name: name || 'ada' }),

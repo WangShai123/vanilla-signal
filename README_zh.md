@@ -19,7 +19,7 @@
 - 细粒度更新：读了哪个 signal/store 字段，就只在该字段变化时更新对应 effect 或 DOM。
 - 无框架依赖：不依赖 React/Vue/Solid，也不要求构建工具。
 - 支持复杂 UI 状态：支持深层对象、数组、排序、插入、删除、派生状态和异步请求。
-- 支持 JSX 使用体验：无构建环境使用 `` jsx `...` `` 模板；有构建环境可接入 JSX runtime。
+- 免构建模板：使用 `` t`...` `` 创建响应式 DOM。
 - 可维护：业务代码以 state、memo、effect、DOM binding 分层组织。
 
 ## 安装
@@ -47,6 +47,8 @@ script:
 
 `vanilla-signal` 是 npm/CDN 包名；`vanillaSignal` 只是在 UMD 产物中暴露的浏览器全局变量。
 
+在原生 JavaScript 中，可以用 `t` 编写 tagged template，也可以调用 `t(type, props, children)` 创建 DOM 元素或组件。没有属性时传入 `null`，例如 `t("button", null, "保存")`。多个子节点可以作为数组传入，也可以用 `h` 逐个传入。
+
 ## 基本概念
 
 ### Accessor
@@ -60,7 +62,7 @@ count(); // 读取当前值
 setCount(1); // 更新
 ```
 
-在 `createEffect`、`createMemo`、`insert`、`jsx` 动态插值等响应式上下文中读取 accessor，会自动建立依赖。
+在 `createEffect`、`createMemo`、`insert`、`t` 动态插值等响应式上下文中读取 accessor，会自动建立依赖。
 
 ### Owner 与清理
 
@@ -82,7 +84,7 @@ dispose();
 
 - **定义状态**：使用 `createDeepStore` 创建包含业务数据（如列表、筛选条件）的响应式存储。
 - **派生计算**：使用 `createMemo` 创建基于状态派生出的新数据（如筛选后的可见列表），并且自动缓存。
-- **渲染视图**：使用 `render` 函数结合 `jsx` 模板将状态和派生数据绑定到 DOM，其中通过 `For`、`Show` 等控制流组件处理列表和条件。
+- **渲染视图**：使用 `render` 函数结合 `t` 模板将状态和派生数据绑定到 DOM，其中通过 `For`、`Show` 等控制流组件处理列表和条件。
 
 ```js
 const state = createDeepStore({
@@ -95,7 +97,7 @@ const visibleRows = createMemo(() => {
 });
 
 render(
-  () => jsx`
+  () => t`
   <section>
     <input value=${() => state.filter} onInput=${(e) => {
       state.filter = e.currentTarget.value;
@@ -103,7 +105,7 @@ render(
     ${For({
       each: visibleRows,
       key: (row) => row.id,
-      children: (row) => jsx`<div>${() => row().name}</div>`,
+      children: (row) => t`<div>${() => row().name}</div>`,
     })}
   </section>
 `,
@@ -111,22 +113,51 @@ render(
 );
 ```
 
+## 懒渲染和异步渲染
+
+`Lazy` 延后创建视口外的内容。首次满足可见条件后，它会保留已挂载的内容和状态。`when` 可传布尔值或返回布尔值的访问器，默认开启。用 `root` 选择滚动容器，用 `rootMargin` 和 `threshold` 调整占位元素的交集条件。浏览器缺少 `IntersectionObserver` 时，直接按 `when` 挂载。
+
+`Loading` 在请求等待时渲染 `fallback`，成功后渲染 `children` 的结果，失败时将错误交给 `errored(error)`。它也支持开启 `suspense` 和 `throwErrors` 的资源读取。仅最新一轮结果可更新视图。
+
+```js
+import { Lazy, Loading, render, t } from 'vanilla-signal';
+
+render(
+  Lazy({
+    children: () =>
+      Loading({
+        fallback: () => t`<p aria-busy="true">正在加载…</p>`,
+        children: async () => {
+          const response = await fetch('/api/report');
+          if (!response.ok) throw new Error('读取报告失败');
+          const report = await response.json();
+          return () => t`<p>${report.title}</p>`;
+        },
+        errored: () => t`<p>无法加载报告</p>`,
+      }),
+  }),
+  document.querySelector('#report')
+);
+```
+
+异步 `children` 在第一个 `await` 前读取的信号会触发重新请求。返回一个渲染访问器可以让请求完成后的 DOM 绑定归当前视图管理。
+
 ## API 总览
 
-| 分类        | API                                                                                                                                      |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| 核心响应式  | `createSignal`, `createEffect`, `createComputed`, `createMemo`, `createWatch`, `createSelector`, `access`                                |
-| 调度        | `batch`, `untrack`, `flushSync`, `startTransition`                                                                                       |
-| 生命周期    | `createRoot`, `createScope`, `onCleanup`, `onDispose`, `onMount`, `getOwner`                                                             |
-| 错误处理    | `createErrorBoundary`, `catchError`                                                                                                      |
-| Store       | `createStore`, `createDeepStore`, `createReadonly`, `isStore`, `isReadonlyStore`, `raw`, `storeVersion`, `produce`, `unwrap`, `snapshot` |
-| 异步        | `createResource`, `createSuspense`                                                                                                       |
-| DOM         | `insert`, `render`, `bindText`, `bindAttr`, `bindStyle`, `bindClass`, `bindShow`, `bindIf`, `bindList`                                   |
-| 列表辅助    | `createListKey`, `createCompositeKey`, `For`, `Show`                                                                                     |
-| JSX Runtime | `jsx`, `jsxs`, `jsxDEV`, `h`, `createElement`, `Fragment`, `html`                                                                        |
-| 工具        | `createDebounced`, `createThrottled`                                                                                                     |
-| Devtools    | `emit`, `getDevtoolsSnapshot`, `devtoolsSnapshot`                                                                                        |
+| 分类            | API                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 核心响应式      | `createSignal`, `createEffect`, `createMemo`, `createWatch`, `createSelector`, `access`                                                  |
+| 调度            | `batch`, `untrack`, `flushSync`, `startTransition`                                                                                       |
+| 生命周期        | `createRoot`, `createScope`, `onCleanup`, `onMount`, `getOwner`                                                                          |
+| 错误处理        | `createErrorBoundary`, `catchError`                                                                                                      |
+| Store           | `createStore`, `createDeepStore`, `createReadonly`, `isStore`, `isReadonlyStore`, `raw`, `storeVersion`, `produce`, `unwrap`, `snapshot` |
+| 异步            | `createResource`, `createSuspense`                                                                                                       |
+| DOM             | `insert`, `render`, `bindText`, `bindAttr`, `bindStyle`, `bindClass`, `bindShow`, `bindIf`, `bindList`                                   |
+| 渲染控制        | `For`, `Show`, `Lazy`, `Loading`, `createListKey`, `createCompositeKey`                                                                  |
+| 模板和 DOM 工厂 | `t`, `h`, `Fragment`, `html`                                                                                                             |
+| 工具            | `createDebounced`, `createThrottled`                                                                                                     |
+| Devtools        | `emit`, `getDevtoolsSnapshot`                                                                                                            |
 
 ## 详细文档
 
-- [文档](./docs/README.md)
+- [文档](./tutorial/README.md)
